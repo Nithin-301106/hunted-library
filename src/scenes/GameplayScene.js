@@ -949,7 +949,9 @@ export class GameplayScene {
 
   render(renderer) {
     renderer.clear("#050408");
-    renderer.beginWorld(this.camera);
+    const swayX = this.playState === PLAY_STATE.RUNNING ? this.sanityFX.swayX : 0;
+    const swayY = this.playState === PLAY_STATE.RUNNING ? this.sanityFX.swayY : 0;
+    renderer.beginWorld(this.camera, swayX, swayY);
 
     renderer.drawCachedStaticLevel(this.level, this.assets.getImage("tileset"));
     this.level.renderDynamic(renderer.ctx, this.sceneTime, this.camera);
@@ -968,7 +970,10 @@ export class GameplayScene {
     }
 
     this.atmosphere.renderWorldShadowsAndDust(renderer.ctx, this.camera, this.sceneTime);
-    this.sanityFX.renderWorldIllusions(renderer.ctx, this.camera, this.sceneTime);
+    this.sanityFX.renderWorldIllusions(renderer.ctx, this.camera, this.sceneTime, {
+      librarian: this.assets.getImage("librarian"),
+      student: this.assets.getImage("forgotten_student")
+    });
 
     renderer.endWorld();
     renderer.renderLighting({

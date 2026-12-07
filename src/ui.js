@@ -207,6 +207,7 @@ export class UIManager {
   }
 
   setObjectivesVisible(visible) {
+    if (visible) this.clearCanvasDistortion();
     if (this.screenObjectives) {
       this.screenObjectives.classList.toggle("hidden", !visible);
     }

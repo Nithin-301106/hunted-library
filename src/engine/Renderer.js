@@ -79,9 +79,9 @@ export class Renderer {
     this.ctx.fillRect(0, 0, this.viewWidth, this.viewHeight);
   }
 
-  beginWorld(camera) {
+  beginWorld(camera, swayX = 0, swayY = 0) {
     this.ctx.save();
-    this.ctx.translate(-Math.round(camera.getRenderX()), -Math.round(camera.getRenderY()));
+    this.ctx.translate(-Math.round(camera.getRenderX() + swayX), -Math.round(camera.getRenderY() + swayY));
   }
 
   endWorld() {

@@ -18,6 +18,8 @@ export class SanityFX {
     this.whisperTimer = 8;
     this.glitchSeed = 0;
     this.beamJitter = 1;
+    this.swayX = 0;
+    this.swayY = 0;
   }
 
   reset() {
@@ -29,6 +31,8 @@ export class SanityFX {
     this.mirageTimer = 5;
     this.whisperTimer = 8;
     this.beamJitter = 1;
+    this.swayX = 0;
+    this.swayY = 0;
   }
 
   update(dt, elapsed, player, level, audio) {
@@ -47,6 +51,16 @@ export class SanityFX {
     }
 
     let triggeredWhisper = null;
+
+    // Tier 3: subtle dizzy world-space camera sway
+    if (this.tier >= 2) {
+      const swayAmt = this.tier === 3 ? 2.4 : 1.0;
+      this.swayX = Math.sin(elapsed * 2.1) * swayAmt;
+      this.swayY = Math.cos(elapsed * 1.65) * swayAmt * 0.75;
+    } else {
+      this.swayX = 0;
+      this.swayY = 0;
+    }
 
     // Tier 1+: involuntary phantom whispers & false steps
     if (this.tier >= 1) {
@@ -165,8 +179,9 @@ export class SanityFX {
         });
         return;
       } else if (ch === "B") {
+        const shelfKind = Math.random() < 0.5 ? "bleeding_shelf" : "phantom_sconce";
         this.mirages.push({
-          kind: "bleeding_shelf",
+          kind: shelfKind,
           x: pos.x,
           y: pos.y,
           life: 0,
@@ -201,13 +216,13 @@ export class SanityFX {
     }
   }
 
-  renderWorldIllusions(ctx, camera, elapsed) {
-    // Unreliable environmental mirages (phantom wooden barriers, bleeding shelves, phantom floor puddles)
+  renderWorldIllusions(ctx, camera, elapsed, sprites = null) {
+    // Unreliable environmental mirages (phantom doors, bleeding shelves, phantom sconces, stains)
     for (const m of this.mirages) {
       if (!camera.isRectVisible(m.x - 28, m.y - 28, 56, 56, 8)) continue;
       const fade = Math.min(1, m.life * 2.5) * Math.max(0, 1 - Math.max(0, m.life - (m.duration - 1.2)) / 1.2);
       ctx.save();
-      ctx.globalAlpha = 0.62 * fade;
+      ctx.globalAlpha = 0.65 * fade;
       ctx.translate(m.x, m.y);
       if (m.kind === "phantom_door") {
         ctx.fillStyle = "#48261a";
@@ -226,14 +241,24 @@ export class SanityFX {
         ctx.fillStyle = "rgba(176, 18, 36, 0.55)";
         ctx.fillRect(-16, -20, 4, 26 + Math.sin(elapsed * 4 + m.x) * 4);
         ctx.fillRect(6, -18, 3, 22 + Math.cos(elapsed * 3.5 + m.y) * 4);
+      } else if (m.kind === "phantom_sconce") {
+        const f = 0.65 + Math.sin(elapsed * 16 + m.x) * 0.3;
+        ctx.fillStyle = `rgba(148, 52, 186, ${0.42 * f})`;
+        ctx.beginPath();
+        ctx.arc(0, 0, 15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#e28cff";
+        ctx.beginPath();
+        ctx.arc(0, 0, 3.5, 0, Math.PI * 2);
+        ctx.fill();
       }
       ctx.restore();
     }
 
-    // Phantom hallucinations (dissolve when caught in light)
+    // Phantom hallucinations (use real ghostly enemy sprite sheets if available, dissolve on light)
     for (const h of this.hallucinations) {
       if (!camera.isRectVisible(h.x - 24, h.y - 24, 48, 48, 8)) continue;
-      const alpha = (1 - h.dissolveRate) * Math.min(1, h.life * 2.0) * 0.72;
+      const alpha = (1 - h.dissolveRate) * Math.min(1, h.life * 2.0) * 0.62;
       if (alpha <= 0.02) continue;
 
       ctx.save();
@@ -245,10 +270,18 @@ export class SanityFX {
         ctx.fillRect(-6, -4, 4, 3);
         ctx.fillRect(2, -4, 4, 3);
       } else {
-        ctx.fillStyle = h.kind === "student_shadow" ? "rgba(88, 136, 198, 0.68)" : "rgba(18, 10, 16, 0.85)";
-        ctx.fillRect(-9, -6, 18, 20);
-        ctx.fillStyle = h.kind === "student_shadow" ? "#a6ccf2" : "#9c1e2e";
-        ctx.fillRect(-5, -17, 10, 10);
+        const sheet = h.kind === "student_shadow" ? sprites?.student : sprites?.librarian;
+        if (sheet) {
+          const prevSmooth = ctx.imageSmoothingEnabled;
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(sheet, 0, 0, 16, 16, -20, -24, 40, 40);
+          ctx.imageSmoothingEnabled = prevSmooth;
+        } else {
+          ctx.fillStyle = h.kind === "student_shadow" ? "rgba(88, 136, 198, 0.68)" : "rgba(18, 10, 16, 0.85)";
+          ctx.fillRect(-9, -6, 18, 20);
+          ctx.fillStyle = h.kind === "student_shadow" ? "#a6ccf2" : "#9c1e2e";
+          ctx.fillRect(-5, -17, 10, 10);
+        }
       }
       ctx.restore();
     }
