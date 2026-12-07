@@ -1,0 +1,22 @@
+{
+  "name": "Hunted Library",
+  "short_name": "HuntedLibrary",
+  "description": "A 2D top-down pixel-art horror survival game set in an abandoned haunted library.",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#070b14",
+  "theme_color": "#0d1626",
+  "icons": [
+    {
+      "src": "assets/objects/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/objects/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
