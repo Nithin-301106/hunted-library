@@ -2,6 +2,7 @@ import { LevelManager, TILE_SIZE } from "../levels.js";
 import { Player } from "../player.js";
 import { Ghost, GHOST_STATE } from "../ghost.js";
 import { InventorySystem } from "../inventory.js";
+import { AtmosphereFX } from "../engine/AtmosphereFX.js";
 
 const PLAY_STATE = {
   RUNNING: "RUNNING",
@@ -41,10 +42,12 @@ export class GameplayScene {
     this.player = new Player();
     this.ghost = new Ghost();
     this.inventory = new InventorySystem();
+    this.atmosphere = new AtmosphereFX();
 
     this.playState = PLAY_STATE.RUNNING;
     this.ghostDistance = 999;
     this.sceneTime = 0;
+    this.lightMultiplier = 1;
   }
 
   enter(params = {}) {
@@ -69,6 +72,7 @@ export class GameplayScene {
     }
 
     this.renderer.invalidateStaticCache();
+    this.atmosphere.configureWorld(this.level.getWorldWidth(), this.level.getWorldHeight());
     this.camera.snapTo(
       this.player.x,
       this.player.y,
@@ -100,6 +104,7 @@ export class GameplayScene {
   _loadFloor(index) {
     this.level.loadFloor(index);
     this.renderer.invalidateStaticCache();
+    this.atmosphere.configureWorld(this.level.getWorldWidth(), this.level.getWorldHeight());
     const spawn = this.level.tileToWorld(
       this.level.currentDef.playerSpawn.col,
       this.level.currentDef.playerSpawn.row
@@ -328,6 +333,16 @@ export class GameplayScene {
 
     if (this.playState !== PLAY_STATE.RUNNING) return;
 
+    this.atmosphere.setLowPowerMode(Boolean(this.renderer.lowPowerMode));
+    const fx = this.atmosphere.update(dt, this.sceneTime, this.player, this.audio, this.camera);
+    this.lightMultiplier = fx.lightMultiplier;
+
+    if (fx.disturbanceTriggered === "thud") {
+      this.ui.toast("A heavy tome crashes down in the dark...");
+    } else if (fx.disturbanceTriggered === "draft") {
+      this.ui.toast("An icy draft sweeps through the stacks...");
+    }
+
     if (!this.player.isHiding && this.ghostDistance < 240) {
       const intensity = Math.max(0, 1 - this.ghostDistance / 240);
       this.audio.updateHeartbeat(intensity, timestamp);
@@ -380,13 +395,17 @@ export class GameplayScene {
     const ghostSprite = this.assets.getImage("ghost");
     this.ghost.render(renderer.ctx, this.sceneTime, ghostVisible, ghostSprite);
 
+    this.atmosphere.renderWorldShadowsAndDust(renderer.ctx, this.camera, this.sceneTime);
+
     renderer.endWorld();
     renderer.renderLighting({
       camera: this.camera,
       player: this.player,
       level: this.level,
       elapsed: this.sceneTime,
-      ghostDistance: this.ghostDistance
+      ghostDistance: this.ghostDistance,
+      lightMultiplier: this.lightMultiplier
     });
+    this.atmosphere.renderFogOverlay(renderer.ctx, this.camera);
   }
 }

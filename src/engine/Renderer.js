@@ -50,6 +50,7 @@ export class Renderer {
     this.flashlightRays = 18;
     this.auraRays = 18;
     this.sconceRays = 12;
+    this.lowPowerMode = true;
     this.resize();
   }
 
@@ -103,7 +104,7 @@ export class Renderer {
     return points;
   }
 
-  renderLighting({ camera, player, level, elapsed, ghostDistance = 999 }) {
+  renderLighting({ camera, player, level, elapsed, ghostDistance = 999, lightMultiplier = 1 }) {
     const lctx = this.lightCtx;
     const camX = Math.round(camera.getRenderX());
     const camY = Math.round(camera.getRenderY());
@@ -165,8 +166,9 @@ export class Renderer {
       );
 
       const beamGrad = lctx.createRadialGradient(px, py, 10, px, py, maxBeam);
-      beamGrad.addColorStop(0, `rgba(0,0,0,${(0.99 * beamIntensity).toFixed(2)})`);
-      beamGrad.addColorStop(0.65, `rgba(0,0,0,${(0.75 * beamIntensity).toFixed(2)})`);
+      const effectiveBeam = Math.min(1, beamIntensity * lightMultiplier);
+      beamGrad.addColorStop(0, `rgba(0,0,0,${(0.99 * effectiveBeam).toFixed(2)})`);
+      beamGrad.addColorStop(0.65, `rgba(0,0,0,${(0.75 * effectiveBeam).toFixed(2)})`);
       beamGrad.addColorStop(1, "rgba(0,0,0,0)");
       lctx.fillStyle = beamGrad;
       lctx.fill();
@@ -178,10 +180,11 @@ export class Renderer {
     for (const s of level.sconces) {
       if (!camera.isRectVisible(s.x - 115, s.y - 115, 230, 230, 12)) continue;
       const flicker =
-        0.88 +
-        0.07 * Math.sin(elapsed * 9.5 + s.x) +
-        0.05 * Math.sin(elapsed * 23.3 + s.y);
-      const radius = 94 * flicker;
+        (0.88 +
+          0.07 * Math.sin(elapsed * 9.5 + s.x) +
+          0.05 * Math.sin(elapsed * 23.3 + s.y)) *
+        lightMultiplier;
+      const radius = 94 * Math.max(0.35, flicker);
       const sx = s.x - camX;
       const sy = s.y - camY;
 

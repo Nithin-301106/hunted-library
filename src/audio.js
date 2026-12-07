@@ -224,6 +224,16 @@ export class AudioEngine {
     this._tone({ type: "sawtooth", freq: 160, endFreq: 45, duration: 0.35, gain: 0.32 });
   }
 
+  playDisturbance(kind) {
+    if (kind === "thud") {
+      this._tone({ type: "triangle", freq: 72, endFreq: 32, duration: 0.32, gain: 0.16 });
+    } else if (kind === "flicker") {
+      this._tone({ type: "sawtooth", freq: 185, endFreq: 110, duration: 0.18, gain: 0.06 });
+    } else if (kind === "draft") {
+      this._tone({ type: "sine", freq: 290, endFreq: 165, duration: 0.55, gain: 0.05 });
+    }
+  }
+
   playVictory() {
     [261.6, 329.6, 392, 523.2].forEach((f, idx) => {
       this._tone({ type: "sine", freq: f, duration: 0.45, gain: 0.18, delay: idx * 0.11 });
