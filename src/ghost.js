@@ -12,17 +12,110 @@ const DIR_ROW = {
   right: 3
 };
 
+export const ENEMY_ARCHETYPES = {
+  librarian: {
+    type: "librarian",
+    name: "The Faceless Librarian",
+    spriteKey: "librarian",
+    renderSize: 40,
+    radius: 15,
+    patrolSpeed: 76,
+    chaseSpeed: 132,
+    sightRange: 290,
+    fovHalfAngle: 1.15,
+    awarenessRadius: 92,
+    hearingScale: 1.0,
+    damage: 35,
+    sanityDrain: 12,
+    snareDuration: 0,
+    hitShake: 10,
+    breakDoors: false,
+    lightFlinch: false,
+    darkVisionBoost: false,
+    dimsFlashlight: false
+  },
+  crawler: {
+    type: "crawler",
+    name: "The Crawler",
+    spriteKey: "crawler",
+    renderSize: 38,
+    radius: 13,
+    patrolSpeed: 64,
+    chaseSpeed: 158,
+    sightRange: 185,
+    fovHalfAngle: 0.95,
+    awarenessRadius: 74,
+    hearingScale: 1.45,
+    damage: 24,
+    sanityDrain: 16,
+    snareDuration: 1.4,
+    hitShake: 9,
+    breakDoors: false,
+    lightFlinch: false,
+    darkVisionBoost: false,
+    dimsFlashlight: false
+  },
+  student: {
+    type: "student",
+    name: "The Forgotten Student",
+    spriteKey: "forgotten_student",
+    renderSize: 40,
+    radius: 14,
+    patrolSpeed: 84,
+    chaseSpeed: 130,
+    sightRange: 260,
+    fovHalfAngle: 1.05,
+    awarenessRadius: 84,
+    hearingScale: 0.9,
+    damage: 18,
+    sanityDrain: 28,
+    snareDuration: 0,
+    hitShake: 8,
+    breakDoors: false,
+    lightFlinch: true,
+    darkVisionBoost: true,
+    dimsFlashlight: true
+  },
+  keeper: {
+    type: "keeper",
+    name: "The Archive Keeper",
+    spriteKey: "archive_keeper",
+    renderSize: 46,
+    radius: 16,
+    patrolSpeed: 70,
+    chaseSpeed: 118,
+    sightRange: 325,
+    fovHalfAngle: 1.32,
+    awarenessRadius: 118,
+    hearingScale: 1.05,
+    damage: 45,
+    sanityDrain: 18,
+    snareDuration: 0,
+    hitShake: 14,
+    breakDoors: true,
+    lightFlinch: false,
+    darkVisionBoost: false,
+    dimsFlashlight: false
+  }
+};
+
 const MOVE_SEQUENCE = [2, 0, 3, 0];
 
 /**
- * The Faceless Librarian enemy: patrols the stacks, investigates noise,
- * hunts on line-of-sight, and animates across 4 directions (idle & movement).
+ * Horror enemy controller supporting multiple archetypes: The Faceless Librarian,
+ * The Crawler, The Forgotten Student, and The Archive Keeper.
  */
 export class Ghost {
-  constructor() {
+  constructor(type = "librarian") {
+    this.type = type;
+    this.archetype = ENEMY_ARCHETYPES[type] || ENEMY_ARCHETYPES.librarian;
+    this.name = this.archetype.name;
+    this.spriteKey = this.archetype.spriteKey;
+    this.renderSize = this.archetype.renderSize;
+
     this.x = 0;
     this.y = 0;
-    this.radius = 15;
+    this.radius = this.archetype.radius;
     this.angle = 0;
     this.facing = "down";
     this.state = GHOST_STATE.PATROL;
@@ -47,23 +140,40 @@ export class Ghost {
     this.path = [];
     this.pathRecalcTimer = 0;
 
-    this.patrolSpeed = 76;
-    this.chaseSpeed = 132;
-    this.sightRange = 290;
-    this.fovHalfAngle = 1.15; // ~132 degree forward vision cone
-    this.awarenessRadius = 92; // 360-degree close proximity detection radius
+    this.patrolSpeed = this.archetype.patrolSpeed;
+    this.chaseSpeed = this.archetype.chaseSpeed;
+    this.sightRange = this.archetype.sightRange;
+    this.fovHalfAngle = this.archetype.fovHalfAngle;
+    this.awarenessRadius = this.archetype.awarenessRadius;
     this.hearingRange = 230;
+    this.hearingScale = this.archetype.hearingScale;
     this.detectionMeter = 0;
     this.compromisedSpot = null;
+
+    // Archetype-specific timers/flags
+    this.lungeTimer = 0;
+    this.phaseCooldown = 1.5;
+    this.flinching = false;
   }
 
-  configure(level) {
-    const def = level.currentDef;
-    const spawn = level.tileToWorld(def.ghostSpawn.col, def.ghostSpawn.row);
+  configureFromDef(level, enemyDef) {
+    const type = enemyDef?.type || "librarian";
+    const arch = ENEMY_ARCHETYPES[type] || ENEMY_ARCHETYPES.librarian;
+    this.type = arch.type;
+    this.archetype = arch;
+    this.name = enemyDef?.name || arch.name;
+    this.spriteKey = arch.spriteKey;
+    this.renderSize = arch.renderSize;
+    this.radius = arch.radius;
+
+    const spawnCoord = enemyDef?.spawn || level.currentDef.ghostSpawn;
+    const spawn = level.tileToWorld(spawnCoord.col, spawnCoord.row);
     this.x = spawn.x;
     this.y = spawn.y;
     this.lastPos = { x: this.x, y: this.y };
-    this.waypoints = def.ghostWaypoints.map((w) => level.tileToWorld(w.col, w.row));
+
+    const rawWaypoints = enemyDef?.waypoints || level.currentDef.ghostWaypoints || [];
+    this.waypoints = rawWaypoints.map((w) => level.tileToWorld(w.col, w.row));
     this.waypointIndex = 0;
     this.targetX = this.waypoints[0]?.x ?? this.x;
     this.targetY = this.waypoints[0]?.y ?? this.y;
@@ -80,8 +190,29 @@ export class Ghost {
     this.animState = "idle";
     this.animTimer = 0;
     this.animFrame = 0;
-    this.patrolSpeed = def.ghostSpeed.patrol;
-    this.chaseSpeed = def.ghostSpeed.chase;
+    this.lungeTimer = 0;
+    this.phaseCooldown = 1.5;
+    this.flinching = false;
+
+    this.patrolSpeed = enemyDef?.speed?.patrol ?? arch.patrolSpeed;
+    this.chaseSpeed = enemyDef?.speed?.chase ?? arch.chaseSpeed;
+    this.sightRange = arch.sightRange;
+    this.fovHalfAngle = arch.fovHalfAngle;
+    this.awarenessRadius = arch.awarenessRadius;
+    this.hearingScale = arch.hearingScale;
+  }
+
+  configure(level) {
+    const def = level.currentDef;
+    const primary = Array.isArray(def.enemies) && def.enemies.length > 0
+      ? def.enemies[0]
+      : {
+          type: "librarian",
+          spawn: def.ghostSpawn,
+          waypoints: def.ghostWaypoints,
+          speed: def.ghostSpeed
+        };
+    this.configureFromDef(level, primary);
   }
 
   notifyPlayerHid(spot, seenByGhost) {
@@ -99,13 +230,14 @@ export class Ghost {
   hearSound(soundEvent, level) {
     if (!soundEvent || this.state === GHOST_STATE.CHASE) return false;
     const dist = Math.hypot(soundEvent.x - this.x, soundEvent.y - this.y);
-    if (dist > soundEvent.radius) return false;
+    const effectiveRadius = (soundEvent.radius || 0) * this.hearingScale;
+    if (dist > effectiveRadius) return false;
 
     this.state = GHOST_STATE.INVESTIGATE;
     this.targetX = soundEvent.x;
     this.targetY = soundEvent.y;
     this.lastKnownPos = { x: soundEvent.x, y: soundEvent.y, vx: 0, vy: 0, valid: true };
-    this.stateTimer = 5.4;
+    this.stateTimer = this.type === "crawler" ? 6.2 : 5.4;
     this.patrolPauseTimer = 0;
     this.pathRecalcTimer = 0;
     if (level) {
@@ -164,7 +296,11 @@ export class Ghost {
         if (nc < 0 || nc >= cols || nr < 0 || nr >= rows) continue;
         const nIdx = nr * cols + nc;
         if (visited[nIdx]) continue;
-        if (level.isSolid(nc, nr) && nIdx !== goalIdx) continue;
+        const isKeeperBreakableDoor =
+          this.archetype.breakDoors &&
+          (this.state === GHOST_STATE.CHASE || this.state === GHOST_STATE.INVESTIGATE) &&
+          level.getTile(nc, nr) === "d";
+        if (level.isSolid(nc, nr) && !isKeeperBreakableDoor && nIdx !== goalIdx) continue;
         visited[nIdx] = 1;
         parent[nIdx] = cur;
         queue.push(nIdx);
@@ -199,6 +335,12 @@ export class Ghost {
       }
     }
 
+    const arch = this.archetype;
+    let brokenDoor = null;
+    if (this.phaseCooldown > 0) {
+      this.phaseCooldown = Math.max(0, this.phaseCooldown - dt);
+    }
+
     const spotCompromised = Boolean(
       this.compromisedSpot &&
       player.hidingSpot &&
@@ -210,21 +352,38 @@ export class Ghost {
       (!player.isHiding || spotCompromised) &&
       level.hasLineOfSight(this.x, this.y, player.x, player.y);
 
-    const effectiveSight = player.flashlightOn ? this.sightRange : this.sightRange * 0.68;
+    // Forgotten Student recoils in direct player flashlight beam, hunts harder in darkness
+    const angleFromPlayer = Math.atan2(this.y - player.y, this.x - player.x);
+    const inPlayerBeam =
+      Boolean(player.flashlightOn) &&
+      hasLOS &&
+      distToPlayer <= 280 &&
+      this._angleDiff(angleFromPlayer, player.facingAngle) <= 0.56;
+    this.flinching = Boolean(arch.lightFlinch && inPlayerBeam);
+
+    let baseSight = this.sightRange;
+    let baseAwareness = this.awarenessRadius;
+    if (arch.darkVisionBoost && (!player.flashlightOn || (player.sanity ?? 100) < 50)) {
+      baseSight = 305;
+      baseAwareness = 108;
+    }
+
+    const effectiveSight = player.flashlightOn ? baseSight : baseSight * (arch.darkVisionBoost ? 1.0 : 0.68);
     const angleToPlayer = Math.atan2(player.y - this.y, player.x - this.x);
     const inVisionCone = this._angleDiff(angleToPlayer, this.angle) <= this.fovHalfAngle;
-    const inProximity = distToPlayer <= this.awarenessRadius;
+    const inProximity = distToPlayer <= baseAwareness;
     const visibleNow = hasLOS && distToPlayer <= effectiveSight && (inVisionCone || inProximity || this.state === GHOST_STATE.CHASE);
 
     if (visibleNow) {
-      const rampRate = distToPlayer < 160 || inProximity ? 10 : 4.2;
+      const rampBase = distToPlayer < 160 || inProximity ? 10 : 4.2;
+      const rampRate = this.flinching ? rampBase * 0.45 : rampBase;
       this.detectionMeter = Math.min(1, this.detectionMeter + rampRate * dt);
     } else {
       this.detectionMeter = Math.max(0, this.detectionMeter - 1.5 * dt);
     }
 
     const canSeePlayer = visibleNow && (this.detectionMeter >= 1 || this.state === GHOST_STATE.CHASE || distToPlayer < 150);
-    const effectiveNoise = Math.max(player.noiseRadius || 0, player.isSprinting ? this.hearingRange : 0);
+    const effectiveNoise = Math.max(player.noiseRadius || 0, player.isSprinting ? this.hearingRange : 0) * this.hearingScale;
     const canHearNoise = !player.isHiding && effectiveNoise > 0 && distToPlayer <= effectiveNoise;
 
     if (canSeePlayer) {
@@ -356,15 +515,53 @@ export class Ghost {
           this.path = [];
         }
 
-        const speed =
+        let speed =
           this.state === GHOST_STATE.CHASE
             ? this.chaseSpeed
             : this.state === GHOST_STATE.INVESTIGATE
-              ? (this.patrolSpeed + this.chaseSpeed) * 0.52
+              ? (this.patrolSpeed + this.chaseSpeed) * (this.type === "crawler" ? 0.68 : 0.52)
               : this.patrolSpeed;
+
+        // Crawler lunges in erratic bursts during CHASE
+        if (this.type === "crawler" && this.state === GHOST_STATE.CHASE) {
+          this.lungeTimer = (this.lungeTimer + dt) % 1.5;
+          speed *= this.lungeTimer < 0.65 ? 1.0 : 0.58;
+        }
+        // Forgotten Student recoils inside flashlight beam, phases closer in dark
+        if (this.flinching) {
+          speed *= 0.38;
+        } else if (
+          this.type === "student" &&
+          this.state === GHOST_STATE.CHASE &&
+          !player.flashlightOn &&
+          distToPlayer > 76 &&
+          distToPlayer < 240 &&
+          this.phaseCooldown <= 0
+        ) {
+          const pAngle = Math.atan2(moveTargetY - this.y, moveTargetX - this.x);
+          const stepped = level.moveCircle(this.x, this.y, Math.cos(pAngle) * 42, Math.sin(pAngle) * 42, this.radius);
+          this.x = stepped.x;
+          this.y = stepped.y;
+          this.phaseCooldown = 4.2;
+        }
+
         const dx = moveTargetX - this.x;
         const dy = moveTargetY - this.y;
         const dist = Math.hypot(dx, dy);
+
+        // Archive Keeper smashes closed wooden doors blocking its pursuit
+        if (
+          arch.breakDoors &&
+          (this.state === GHOST_STATE.CHASE || this.state === GHOST_STATE.INVESTIGATE) &&
+          dist > 4
+        ) {
+          const probeDist = this.radius + 14;
+          const probeTile = level.worldToTile(this.x + (dx / dist) * probeDist, this.y + (dy / dist) * probeDist);
+          if (level.getTile(probeTile.col, probeTile.row) === "d" && !level.isTileOpen(probeTile.col, probeTile.row)) {
+            level.toggleTileOpen(probeTile.col, probeTile.row);
+            brokenDoor = { col: probeTile.col, row: probeTile.row };
+          }
+        }
 
         if (dist > 2) {
           const vx = (dx / dist) * speed;
@@ -437,7 +634,9 @@ export class Ghost {
       caughtPlayer,
       distance: distToPlayer,
       stateChanged: prevState !== this.state ? this.state : null,
-      fromState: prevState
+      fromState: prevState,
+      attack: arch,
+      brokenDoor
     };
   }
 
@@ -461,48 +660,89 @@ export class Ghost {
 
   render(ctx, time, visible, spriteSheet = null) {
     if (!visible) return;
-    const hover = Math.sin(time * 3.8) * 2.5;
     const chasing = this.state === GHOST_STATE.CHASE;
+    const isCrawler = this.type === "crawler";
+    const isStudent = this.type === "student";
+    const isKeeper = this.type === "keeper";
 
-    // Ground dark shadow beneath hovering gown
+    const hover = isCrawler ? 0 : Math.sin(time * (isKeeper ? 2.6 : 3.8)) * (isKeeper ? 1.4 : 2.5);
+    const scuttleX = isCrawler && this.animState === "move" ? Math.sin(time * 24) * 1.6 : 0;
+
+    // Ground dark shadow beneath enemy
     ctx.save();
+    if (isStudent) {
+      ctx.globalAlpha = this.flinching ? 0.58 + Math.sin(time * 28) * 0.16 : 0.88;
+    }
     ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
     ctx.beginPath();
-    ctx.ellipse(this.x, this.y + 13, 13, 5.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(this.x + scuttleX, this.y + (isCrawler ? 10 : 13), isKeeper ? 16 : 13, 5.5, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.translate(this.x, this.y + hover);
+    ctx.translate(this.x + scuttleX, this.y + hover);
 
-    // Chilling crimson/ash aura
-    const aura = ctx.createRadialGradient(0, 0, 4, 0, 0, chasing ? 38 : 30);
-    aura.addColorStop(0, chasing ? "rgba(195, 22, 42, 0.48)" : "rgba(120, 114, 110, 0.24)");
+    // Archetype-specific eerie aura
+    const auraRadius = isKeeper ? (chasing ? 46 : 38) : (chasing ? 38 : 30);
+    const aura = ctx.createRadialGradient(0, 0, 4, 0, 0, auraRadius);
+    if (isKeeper) {
+      aura.addColorStop(0, chasing ? "rgba(255, 58, 36, 0.56)" : "rgba(224, 92, 42, 0.34)");
+    } else if (isStudent) {
+      aura.addColorStop(0, chasing ? "rgba(116, 178, 240, 0.46)" : "rgba(92, 134, 186, 0.24)");
+    } else if (isCrawler) {
+      aura.addColorStop(0, chasing ? "rgba(182, 46, 38, 0.44)" : "rgba(98, 108, 72, 0.22)");
+    } else {
+      aura.addColorStop(0, chasing ? "rgba(195, 22, 42, 0.48)" : "rgba(120, 114, 110, 0.24)");
+    }
     aura.addColorStop(1, "rgba(0, 0, 0, 0)");
     ctx.fillStyle = aura;
     ctx.beginPath();
-    ctx.arc(0, 0, chasing ? 38 : 30, 0, Math.PI * 2);
+    ctx.arc(0, 0, auraRadius, 0, Math.PI * 2);
     ctx.fill();
 
     if (spriteSheet) {
       const row = DIR_ROW[this.facing] ?? 0;
       const col = this.animFrame;
       const prevSmooth = ctx.imageSmoothingEnabled;
+      const half = this.renderSize / 2;
       ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(spriteSheet, col * 16, row * 16, 16, 16, -20, -24, 40, 40);
+      ctx.drawImage(spriteSheet, col * 16, row * 16, 16, 16, -half, -half - 4, this.renderSize, this.renderSize);
       ctx.imageSmoothingEnabled = prevSmooth;
       ctx.restore();
       return;
     }
 
-    // Faceless Librarian pixel-art fallback silhouette
+    // Per-archetype pixel-art fallback silhouette
     const bob = this.animState === "idle" ? this.animFrame : (this.animFrame >= 2 ? -1 : 0);
-    ctx.fillStyle = "#181218";
-    ctx.fillRect(-10, -4 + bob, 20, 18);
-    ctx.fillStyle = "#76101c";
-    ctx.fillRect(-4, -2 + bob, 8, 10);
-    ctx.fillStyle = "#d6cec6";
-    ctx.fillRect(-6, -16 + bob, 12, 11);
-    ctx.fillStyle = "#1c161e";
-    ctx.fillRect(-7, -19 + bob, 14, 5);
+    if (isCrawler) {
+      ctx.fillStyle = "#52463d";
+      ctx.fillRect(-10, -2 + bob, 20, 11);
+      ctx.fillStyle = "#8a1e24";
+      ctx.fillRect(-5, 0 + bob, 10, 6);
+      ctx.fillStyle = "#cfc3b6";
+      ctx.fillRect(-4, -9 + bob, 8, 7);
+    } else if (isStudent) {
+      ctx.fillStyle = "#182838";
+      ctx.fillRect(-9, -4 + bob, 18, 18);
+      ctx.fillStyle = "#6fa8d6";
+      ctx.fillRect(-3, -2 + bob, 6, 8);
+      ctx.fillStyle = "#b8cce0";
+      ctx.fillRect(-6, -15 + bob, 12, 10);
+    } else if (isKeeper) {
+      ctx.fillStyle = "#1c1210";
+      ctx.fillRect(-13, -6 + bob, 26, 22);
+      ctx.fillStyle = "#ff5b2e";
+      ctx.fillRect(8, -2 + bob, 6, 8);
+      ctx.fillStyle = "#7b5c43";
+      ctx.fillRect(-8, -19 + bob, 16, 12);
+    } else {
+      ctx.fillStyle = "#181218";
+      ctx.fillRect(-10, -4 + bob, 20, 18);
+      ctx.fillStyle = "#76101c";
+      ctx.fillRect(-4, -2 + bob, 8, 10);
+      ctx.fillStyle = "#d6cec6";
+      ctx.fillRect(-6, -16 + bob, 12, 11);
+      ctx.fillStyle = "#1c161e";
+      ctx.fillRect(-7, -19 + bob, 14, 5);
+    }
     ctx.restore();
   }
 }

@@ -5,10 +5,16 @@ A 2D atmospheric horror survival game built with **HTML5**, **CSS3**, **JavaScri
 ## Features
 - **Landscape Mobile-First Controls**: Multi-touch virtual thumbstick + tactile `LIGHT`, `RUN`, and `ACT` buttons, plus automatic portrait-orientation prompt and Fullscreen PWA manifest support.
 - **Dynamic Lighting & Shadows**: Real-time Canvas darkness mask with a directional flashlight cone, flickering wall sconces, and low-sanity fear vignette.
-- **Stealth & AI Stalker**: *The Pale Librarian* patrols the stacks, investigates sprint noise, chases on line-of-sight, and can be evaded by slipping into shadowed alcoves.
-- **2 Playable Floors & Puzzles**:
-  - **Floor 1 — Whispering Reading Room**: Gather torn pages to deduce the 4-digit Archive Cipher Lock.
-  - **Floor 2 — Forbidden Archives**: Align the Elemental Tome Runes while avoiding the faster stalker to unlock the Exit Gate.
+- **Stealth & 4 Horror Enemies**:
+  - **The Faceless Librarian**: Relentless patrol & line-of-sight hunter that investigates footsteps and doors.
+  - **The Crawler**: Low, erratic lunge-burst predator with weak eyesight but hyper-sensitive hearing and a snaring strike.
+  - **The Forgotten Student**: Spectral stalker that recoils inside direct flashlight beams, phases closer in darkness, and drains heavy sanity.
+  - **The Archive Keeper**: Heavy lantern-bearing warden that smashes closed wooden doors during pursuit.
+- **4 Balanced Playable Floors & Puzzles**:
+  - **Floor 1 — Whispering Reading Room**: Patrolled by *The Faceless Librarian*. Gather torn pages to deduce the 4-digit Archive Cipher Lock.
+  - **Floor 2 — Sunken Study Wing**: Patrolled by *The Faceless Librarian* and *The Crawler*. Collect 3 Study Pages to crack the Study Wing Cipher.
+  - **Floor 3 — Forbidden Archives**: Patrolled by *The Crawler* and *The Forgotten Student*. Recover 2 Forbidden Folios to unlock the Vault Gate.
+  - **Floor 4 — The Obsidian Vault**: Guarded by *The Archive Keeper*, *The Forgotten Student*, and *The Faceless Librarian*. Retrieve the Ashen Rune Tablet and align the Elemental Runes to escape.
 - **Inventory, Procedural Web Audio & Local Save**: Satchel system with usable Battery Cells, synthesized horror soundscapes/heartbeat/SFX via Web Audio API, and `localStorage` persistence.
 
 ## Project Structure

@@ -35,6 +35,7 @@ export class Player {
     this.noiseRadius = 0;
     this.noiseRipples = [];
     this.invulnTimer = 0;
+    this.snaredTimer = 0;
     this.stepTimer = 0;
 
     this.animState = "idle";
@@ -54,6 +55,7 @@ export class Player {
     this.noiseRadius = 0;
     this.noiseRipples = [];
     this.invulnTimer = 0;
+    this.snaredTimer = 0;
     this.stepTimer = 0;
     this.facing = "right";
     this.animState = "idle";
@@ -112,17 +114,23 @@ export class Player {
     this.battery = Math.min(100, this.battery + amount);
   }
 
-  takeDamage(amount) {
+  takeDamage(amount, sanityLoss = 12, snareDuration = 0) {
     if (this.invulnTimer > 0) return false;
     this.health = Math.max(0, this.health - amount);
-    this.sanity = Math.max(0, this.sanity - 12);
+    this.sanity = Math.max(0, this.sanity - sanityLoss);
     this.invulnTimer = 1.35;
+    if (snareDuration > 0) {
+      this.snaredTimer = Math.max(this.snaredTimer, snareDuration);
+    }
     return true;
   }
 
   update(dt, controls, level, audio, ghostDistance) {
     if (this.invulnTimer > 0) {
       this.invulnTimer = Math.max(0, this.invulnTimer - dt);
+    }
+    if (this.snaredTimer > 0) {
+      this.snaredTimer = Math.max(0, this.snaredTimer - dt);
     }
 
     const move = controls.getMovement();
@@ -180,7 +188,8 @@ export class Player {
 
     const walkSpeed = 132;
     const sprintSpeed = 196;
-    const speed = this.isSprinting ? sprintSpeed : walkSpeed;
+    const snareMult = this.snaredTimer > 0 ? 0.58 : 1;
+    const speed = (this.isSprinting ? sprintSpeed : walkSpeed) * snareMult;
 
     const targetVx = this.isMoving ? move.x * speed : 0;
     const targetVy = this.isMoving ? move.y * speed : 0;

@@ -115,7 +115,10 @@ class HuntedLibraryApp {
         images: [
           { key: "student", url: "assets/characters/student-sheet.png" },
           { key: "tileset", url: "assets/environments/gothic-tileset.png" },
-          { key: "librarian", url: "assets/enemies/faceless-librarian-sheet.png" }
+          { key: "librarian", url: "assets/enemies/faceless-librarian-sheet.png" },
+          { key: "crawler", url: "assets/enemies/crawler-sheet.png" },
+          { key: "forgotten_student", url: "assets/enemies/forgotten-student-sheet.png" },
+          { key: "archive_keeper", url: "assets/enemies/archive-keeper-sheet.png" }
         ]
       },
       this.audio

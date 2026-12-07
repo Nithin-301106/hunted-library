@@ -36,6 +36,20 @@ const FLOOR_DEFS = [
       { col: 5, row: 3 }
     ],
     ghostSpeed: { patrol: 76, chase: 132 },
+    enemies: [
+      {
+        type: "librarian",
+        spawn: { col: 18, row: 3 },
+        waypoints: [
+          { col: 11, row: 3 },
+          { col: 18, row: 3 },
+          { col: 18, row: 11 },
+          { col: 11, row: 11 },
+          { col: 5, row: 11 },
+          { col: 5, row: 3 }
+        ]
+      }
+    ],
     door: { col: 22, row: 7, label: "Archive Door" },
     puzzle: {
       id: "floor1_cipher",
@@ -67,7 +81,176 @@ const FLOOR_DEFS = [
   },
   {
     id: 1,
-    name: "Floor 2 — Forbidden Archives",
+    name: "Floor 2 — Sunken Study Wing",
+    objective: "Find the 3 Study Pages and unlock the Stairwell",
+    map: [
+      "########################",
+      "#L..C.O.BU....UB.O.C..L#",
+      "#.BBBB.B.BBBBBB.B.BBBB.#",
+      "#...H..C...H....C..H...#",
+      "#.BBdBB.BBdBBdBB.BBdBB.#",
+      "#...C..T...CC...X..C...#",
+      "#.BBB.SB.BBBBBB.BS.BBB.#",
+      "#L..H..C...K....C..H..D#",
+      "#.BBB.BB.BBBBBB.BB.BBB.#",
+      "#...C..X...CC...T..C...#",
+      "#.BBdBB.BBdBBdBB.BBdBB.#",
+      "#...H..C...H....C..H...#",
+      "#.BBBB.B.BBBBBB.B.BBBB.#",
+      "#L..C.UB......O.BU.C..L#",
+      "########################"
+    ],
+    playerSpawn: { col: 2, row: 7 },
+    ghostSpawn: { col: 18, row: 3 },
+    ghostWaypoints: [
+      { col: 11, row: 3 },
+      { col: 18, row: 3 },
+      { col: 18, row: 11 },
+      { col: 11, row: 11 },
+      { col: 5, row: 11 },
+      { col: 5, row: 3 }
+    ],
+    ghostSpeed: { patrol: 78, chase: 136 },
+    enemies: [
+      {
+        type: "librarian",
+        spawn: { col: 18, row: 3 },
+        waypoints: [
+          { col: 11, row: 3 },
+          { col: 18, row: 3 },
+          { col: 18, row: 11 },
+          { col: 11, row: 11 },
+          { col: 5, row: 11 },
+          { col: 5, row: 3 }
+        ]
+      },
+      {
+        type: "crawler",
+        spawn: { col: 15, row: 9 },
+        waypoints: [
+          { col: 15, row: 9 },
+          { col: 11, row: 9 },
+          { col: 11, row: 5 },
+          { col: 17, row: 5 },
+          { col: 17, row: 9 }
+        ]
+      }
+    ],
+    door: { col: 22, row: 7, label: "Study Wing Stairwell" },
+    puzzle: {
+      id: "floor2_cipher",
+      type: "cipher",
+      title: "Study Wing Cipher",
+      description: "Enter the 4-digit code compiled across the three Study Pages.",
+      solution: [4, 2, 8, 6]
+    },
+    items: [
+      { id: "study_page_1", col: 3, row: 1, name: "Study Page I" },
+      { id: "study_page_2", col: 11, row: 13, name: "Study Page II" },
+      { id: "study_page_3", col: 21, row: 5, name: "Study Page III" },
+      { id: "brass_bell", col: 17, row: 11, name: "Library Brass Bell" },
+      { id: "battery_cell", col: 2, row: 13, name: "Battery Cell" },
+      { id: "battery_cell", col: 12, row: 5, name: "Battery Cell" },
+      { id: "battery_cell", col: 20, row: 1, name: "Battery Cell" }
+    ],
+    notes: [
+      {
+        id: "note_study",
+        col: 5,
+        row: 7,
+        title: "Assistant's Warning",
+        body:
+          "Something low skitters along the reading carpets. Its eyes are weak, yet it hears every dropped bell and hasty step from across the wing.\n\n" +
+          "Move softly and watch its sudden lunges."
+      }
+    ]
+  },
+  {
+    id: 2,
+    name: "Floor 3 — Forbidden Archives",
+    objective: "Find the 2 Archive Folios and unlock the Vault Gate",
+    map: [
+      "########################",
+      "#L..C.UB...O......BU..L#",
+      "#.BBBB.B.BBBBBB.B.BBBB.#",
+      "#...H..C...T....C..H...#",
+      "#.BBdBB.BB.SB.BB.BBdBB.#",
+      "#...C..X...CC...X..C...#",
+      "#.BBB.BB.BB..BB.BB.BBB.#",
+      "#L..H..C...CC...C..H..D#",
+      "#.BBB.BB.BB..BB.BB.BBB.#",
+      "#...C..T...CC...T..C...#",
+      "#.BBdBB.BB.BS.BB.BBdBB.#",
+      "#...H..C...K....C..H...#",
+      "#.BBBB.B.BBBBBB.B.BBBB.#",
+      "#L..C..O.BU..UB.O..C..L#",
+      "########################"
+    ],
+    playerSpawn: { col: 2, row: 7 },
+    ghostSpawn: { col: 19, row: 3 },
+    ghostWaypoints: [
+      { col: 13, row: 3 },
+      { col: 19, row: 3 },
+      { col: 19, row: 7 },
+      { col: 13, row: 7 }
+    ],
+    ghostSpeed: { patrol: 84, chase: 132 },
+    enemies: [
+      {
+        type: "crawler",
+        spawn: { col: 13, row: 11 },
+        waypoints: [
+          { col: 18, row: 11 },
+          { col: 18, row: 5 },
+          { col: 13, row: 5 },
+          { col: 13, row: 11 },
+          { col: 6, row: 11 },
+          { col: 6, row: 5 }
+        ]
+      },
+      {
+        type: "student",
+        spawn: { col: 19, row: 3 },
+        waypoints: [
+          { col: 13, row: 3 },
+          { col: 13, row: 7 },
+          { col: 19, row: 7 },
+          { col: 19, row: 3 },
+          { col: 6, row: 3 },
+          { col: 6, row: 7 }
+        ]
+      }
+    ],
+    door: { col: 22, row: 7, label: "Obsidian Vault Gate" },
+    puzzle: {
+      id: "floor3_cipher",
+      type: "cipher",
+      title: "Forbidden Index Lock",
+      description: "Combine both Forbidden Archive Folios to unlock the Vault Gate.",
+      solution: [6, 0, 5, 2]
+    },
+    items: [
+      { id: "archive_page_1", col: 12, row: 1, name: "Forbidden Folio I" },
+      { id: "archive_page_2", col: 20, row: 13, name: "Forbidden Folio II" },
+      { id: "brass_bell", col: 14, row: 9, name: "Library Brass Bell" },
+      { id: "battery_cell", col: 3, row: 13, name: "Battery Cell" },
+      { id: "battery_cell", col: 11, row: 7, name: "Battery Cell" },
+      { id: "battery_cell", col: 21, row: 1, name: "Battery Cell" }
+    ],
+    notes: [
+      {
+        id: "note_forbidden",
+        col: 5,
+        row: 7,
+        title: "Scholar's Torn Margin",
+        body:
+          "The Forgotten Student drifts silently through the gloom. Direct flashlight beams force him to recoil, yet in darkness he closes distance between breaths."
+      }
+    ]
+  },
+  {
+    id: 3,
+    name: "Floor 4 — The Obsidian Vault",
     objective: "Find the Ashen Rune Tablet and unseal the Courtyard Exit",
     map: [
       "########################",
@@ -97,9 +280,44 @@ const FLOOR_DEFS = [
       { col: 4, row: 5 }
     ],
     ghostSpeed: { patrol: 88, chase: 146 },
+    enemies: [
+      {
+        type: "keeper",
+        spawn: { col: 18, row: 11 },
+        waypoints: [
+          { col: 11, row: 11 },
+          { col: 18, row: 11 },
+          { col: 18, row: 3 },
+          { col: 11, row: 3 },
+          { col: 11, row: 5 },
+          { col: 18, row: 5 }
+        ]
+      },
+      {
+        type: "student",
+        spawn: { col: 14, row: 5 },
+        waypoints: [
+          { col: 19, row: 5 },
+          { col: 19, row: 9 },
+          { col: 14, row: 9 },
+          { col: 14, row: 5 }
+        ]
+      },
+      {
+        type: "librarian",
+        spawn: { col: 8, row: 3 },
+        waypoints: [
+          { col: 4, row: 3 },
+          { col: 4, row: 11 },
+          { col: 9, row: 11 },
+          { col: 9, row: 5 },
+          { col: 4, row: 5 }
+        ]
+      }
+    ],
     door: { col: 22, row: 7, label: "Courtyard Exit Gate" },
     puzzle: {
-      id: "floor2_runes",
+      id: "floor4_runes",
       type: "runes",
       title: "Forbidden Exit Seal",
       description: "Activate the four elemental runes in the exact order inscribed on the Ashen Tablet.",
@@ -119,8 +337,8 @@ const FLOOR_DEFS = [
         row: 7,
         title: "Curator's Final Entry",
         body:
-          "She paces faster down here among the chained folios. The Ashen Rune Tablet was hidden in the north reading gallery.\n\n" +
-          "Activate the Courtyard Gate once you have the sequence, and do not look back."
+          "The Archive Keeper's burning lantern cuts wide through the stacks, and closed oak doors splinter before him.\n\n" +
+          "Seize the Ashen Rune Tablet from the north gallery, unseal the Courtyard Gate, and escape into the rain."
       }
     ]
   }

@@ -40,7 +40,8 @@ export class GameplayScene {
 
     this.level = new LevelManager();
     this.player = new Player();
-    this.ghost = new Ghost();
+    this.enemies = [new Ghost("librarian")];
+    this.ghost = this.enemies[0];
     this.inventory = new InventorySystem();
     this.atmosphere = new AtmosphereFX();
 
@@ -48,6 +49,24 @@ export class GameplayScene {
     this.ghostDistance = 999;
     this.sceneTime = 0;
     this.lightMultiplier = 1;
+  }
+
+  _configureEnemies() {
+    const def = this.level.currentDef;
+    const defs = Array.isArray(def.enemies) && def.enemies.length > 0
+      ? def.enemies
+      : [{
+          type: "librarian",
+          spawn: def.ghostSpawn,
+          waypoints: def.ghostWaypoints,
+          speed: def.ghostSpeed
+        }];
+    this.enemies = defs.map((enemyDef) => {
+      const enemy = new Ghost(enemyDef.type || "librarian");
+      enemy.configureFromDef(this.level, enemyDef);
+      return enemy;
+    });
+    this.ghost = this.enemies[0] || null;
   }
 
   enter(params = {}) {
@@ -62,7 +81,7 @@ export class GameplayScene {
         this.level.loadFloor(data.level?.floorIndex || 0, data.level);
         this.player.resetStats();
         this.player.deserialize(data.player);
-        this.ghost.configure(this.level);
+        this._configureEnemies();
         this.ui.toast("Loaded saved expedition.");
       } else {
         this._startFresh();
@@ -112,7 +131,7 @@ export class GameplayScene {
     this.player.setPosition(spawn.x, spawn.y);
     this.player.angle = 0;
     this.player.facing = "right";
-    this.ghost.configure(this.level);
+    this._configureEnemies();
     this.camera.snapTo(
       this.player.x,
       this.player.y,
@@ -158,11 +177,18 @@ export class GameplayScene {
 
   emitNoise(x, y, radius, label = "suspicious sound", color = "224, 152, 86") {
     this.level.addSoundRipple(x, y, Math.min(135, radius * 0.4), color);
-    const heard = this.ghost.hearSound({ x, y, radius, label }, this.level);
-    if (heard) {
-      this.ui.toast(`She heard the ${label} and is investigating!`);
+    const listeners = [];
+    for (const enemy of this.enemies) {
+      if (enemy.hearSound({ x, y, radius, label }, this.level)) {
+        listeners.push(enemy);
+      }
     }
-    return heard;
+    if (listeners.length === 1) {
+      this.ui.toast(`${listeners[0].name} heard the ${label} and is investigating!`);
+    } else if (listeners.length > 1) {
+      this.ui.toast(`Multiple horrors heard the ${label} and converged!`);
+    }
+    return listeners.length > 0;
   }
 
   _useInventoryItem(itemId) {
@@ -218,7 +244,12 @@ export class GameplayScene {
       if (!this.level.doorUnlocked) {
         return { type: "puzzle", label: `Unlock ${this.level.currentDef.door.label}` };
       }
-      return { type: "exit", label: `Enter ${this.level.floorIndex === 0 ? "Floor 2" : "Courtyard"}` };
+      return {
+        type: "exit",
+        label: this.level.floorIndex + 1 < this.level.getFloorCount()
+          ? `Enter Floor ${this.level.floorIndex + 2}`
+          : "Enter Courtyard"
+      };
     }
 
     // Interactive Doors (d), Secret Passages (S), Cupboards (U), and Bookshelves (B)
@@ -272,17 +303,21 @@ export class GameplayScene {
       return;
     }
 
-    const seenByGhost =
-      this.ghost.state === GHOST_STATE.CHASE &&
-      this.ghostDistance < 165 &&
-      this.level.hasLineOfSight(this.ghost.x, this.ghost.y, this.player.x, this.player.y);
-
+    let seenByAny = false;
     this.player.enterHideSpot(spot);
-    this.ghost.notifyPlayerHid(spot, seenByGhost);
+    for (const enemy of this.enemies) {
+      const dist = Math.hypot(enemy.x - this.player.x, enemy.y - this.player.y);
+      const seenByEnemy =
+        enemy.state === GHOST_STATE.CHASE &&
+        dist < 165 &&
+        this.level.hasLineOfSight(enemy.x, enemy.y, this.player.x, this.player.y);
+      if (seenByEnemy) seenByAny = true;
+      enemy.notifyPlayerHid(spot, seenByEnemy);
+    }
     this.audio.playClick();
 
-    if (seenByGhost) {
-      this.ui.toast("She saw you slip inside!");
+    if (seenByAny) {
+      this.ui.toast("Something saw you slip inside!");
     } else {
       this.ui.toast(spot.kind === "locker" ? "Hidden inside the Locker." : "Hidden in the shadows.");
     }
@@ -387,13 +422,13 @@ export class GameplayScene {
       if (this.level.floorIndex + 1 < this.level.getFloorCount()) {
         this.audio.playDoorUnlock();
         this._loadFloor(this.level.floorIndex + 1);
-        this.ui.toast("Descended to Floor 2 — Forbidden Archives.");
+        this.ui.toast(`Entered ${this.level.currentDef.name}.`);
       } else {
         this.audio.playVictory();
         this.saveManager.clear();
         this.onEndGame(
           true,
-          "You shattered the Forbidden Seal and stepped out into the cold midnight air. The Pale Librarian remains locked behind the iron gate."
+          "You shattered the Forbidden Seal and stepped out into the cold midnight air. The Archive horrors remain locked behind the iron gate."
         );
       }
     }
@@ -431,35 +466,65 @@ export class GameplayScene {
     if (prevBat > 20 && this.player.battery <= 20) {
       this.ui.toast("Flashlight battery low (20%)!");
     }
-    const ghostResult = this.ghost.update(fixedDt, this.player, this.level, this.audio);
-    this.ghostDistance = ghostResult.distance;
+    let nearestDist = 999;
+    let alertMessage = null;
 
-    if (ghostResult.stateChanged === GHOST_STATE.CHASE) {
-      this.camera.shake(4.5, 0.25);
-      this.ui.toast("She sees you! Break sight or hide in an alcove!");
-    } else if (ghostResult.stateChanged === GHOST_STATE.INVESTIGATE) {
-      if (ghostResult.fromState === GHOST_STATE.CHASE) {
-        this.ui.toast("She lost sight — moving to your last known spot...");
-      } else {
-        this.ui.toast("Loud footsteps echoed — something heard you!");
+    for (const enemy of this.enemies) {
+      const res = enemy.update(fixedDt, this.player, this.level, this.audio);
+      if (res.distance < nearestDist) {
+        nearestDist = res.distance;
       }
-    } else if (ghostResult.stateChanged === GHOST_STATE.SEARCH && this.ghostDistance < 260) {
-      this.ui.toast("She searches the surrounding stacks...");
-    }
 
-    if (ghostResult.caughtPlayer) {
-      const hit = this.player.takeDamage(35);
-      if (hit) {
-        this.audio.playHurt();
-        this.camera.shake(10, 0.35);
-        if (this.player.health <= 0) {
-          this.onEndGame(
-            false,
-            "The Pale Librarian silenced your footsteps among the endless shelves."
-          );
-          return;
+      if (res.brokenDoor) {
+        this.renderer.invalidateStaticCache();
+        this.audio.playDoorCreak();
+        this.camera.shake(4.5, 0.28);
+        const dp = this.level.tileToWorld(res.brokenDoor.col, res.brokenDoor.row);
+        this.level.addSoundRipple(dp.x, dp.y, 130, "235, 96, 56");
+        alertMessage = `${enemy.name} smashed through a wooden door!`;
+      }
+
+      if (!alertMessage) {
+        if (res.stateChanged === GHOST_STATE.CHASE) {
+          this.camera.shake(4.5, 0.25);
+          alertMessage = `${enemy.name} sees you! Break sight or hide!`;
+        } else if (res.stateChanged === GHOST_STATE.INVESTIGATE) {
+          alertMessage =
+            res.fromState === GHOST_STATE.CHASE
+              ? `${enemy.name} lost sight — checking your last known spot...`
+              : `${enemy.name} heard noise and is closing in!`;
+        } else if (res.stateChanged === GHOST_STATE.SEARCH && res.distance < 260) {
+          alertMessage = `${enemy.name} searches the surrounding stacks...`;
         }
       }
+
+      if (res.caughtPlayer) {
+        const atk = res.attack;
+        const hit = this.player.takeDamage(atk.damage, atk.sanityDrain, atk.snareDuration);
+        if (hit) {
+          this.audio.playHurt();
+          this.camera.shake(atk.hitShake || 10, 0.35);
+          if (atk.dimsFlashlight && this.player.flashlightOn) {
+            this.player.flashlightOn = false;
+            this.player.battery = Math.max(0, this.player.battery - 6);
+            alertMessage = `${enemy.name}'s chill snuffed out your flashlight!`;
+          } else if (atk.snareDuration > 0) {
+            alertMessage = `${enemy.name}'s claws snared your stride!`;
+          }
+          if (this.player.health <= 0) {
+            this.onEndGame(
+              false,
+              `${enemy.name} claimed you among the endless shelves.`
+            );
+            return;
+          }
+        }
+      }
+    }
+
+    this.ghostDistance = nearestDist;
+    if (alertMessage) {
+      this.ui.toast(alertMessage);
     }
   }
 
@@ -545,11 +610,15 @@ export class GameplayScene {
     const playerSprite = this.assets.getImage("student");
     this.player.render(renderer.ctx, this.sceneTime, playerSprite);
 
-    const ghostVisible =
-      this.ghostDistance < 120 ||
-      this.level.hasLineOfSight(this.player.x, this.player.y, this.ghost.x, this.ghost.y);
-    const librarianSprite = this.assets.getImage("librarian");
-    this.ghost.render(renderer.ctx, this.sceneTime, ghostVisible, librarianSprite);
+    for (const enemy of this.enemies) {
+      const dist = Math.hypot(enemy.x - this.player.x, enemy.y - this.player.y);
+      const revealRadius = enemy.type === "keeper" ? 170 : 120;
+      const visible =
+        dist < revealRadius ||
+        this.level.hasLineOfSight(this.player.x, this.player.y, enemy.x, enemy.y);
+      const sprite = this.assets.getImage(enemy.spriteKey);
+      enemy.render(renderer.ctx, this.sceneTime, visible, sprite);
+    }
 
     this.atmosphere.renderWorldShadowsAndDust(renderer.ctx, this.camera, this.sceneTime);
 

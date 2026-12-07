@@ -34,6 +34,41 @@ export const ITEM_CATALOG = {
     usable: false,
     droppable: true
   },
+  study_page_1: {
+    id: "study_page_1",
+    name: "Chained Folio I",
+    description: "Sunken Lockbox clue: 'FOUR lanterns swung above TWO cracked desks.' (Digits 1-2 = 4, 2)",
+    usable: false,
+    droppable: true
+  },
+  study_page_2: {
+    id: "study_page_2",
+    name: "Chained Folio II",
+    description: "Sunken Lockbox clue: 'EIGHT bells tolled in the flooded nave.' (Digit 3 = 8)",
+    usable: false,
+    droppable: true
+  },
+  study_page_3: {
+    id: "study_page_3",
+    name: "Chained Folio III",
+    description: "Sunken Lockbox clue: 'SIX chains bind the sunken study door.' (Digit 4 = 6)",
+    usable: false,
+    droppable: true
+  },
+  archive_page_1: {
+    id: "archive_page_1",
+    name: "Vault Cipher I",
+    description: "Vault Stairwell clue: 'SIX shadows crept past ZERO lit lamps.' (Digits 1-2 = 6, 0)",
+    usable: false,
+    droppable: true
+  },
+  archive_page_2: {
+    id: "archive_page_2",
+    name: "Vault Cipher II",
+    description: "Vault Stairwell clue: 'FIVE scratches carved beside TWO iron doors.' (Digits 3-4 = 5, 2)",
+    usable: false,
+    droppable: true
+  },
   rune_tablet: {
     id: "rune_tablet",
     name: "Ashen Rune Tablet",
