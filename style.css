@@ -196,6 +196,23 @@ body {
 .stat-fill.stamina { background: linear-gradient(90deg, #3a7c52, #64c487); }
 .stat-fill.stamina.exhausted { background: linear-gradient(90deg, #752c32, #b84a54); }
 .stat-fill.battery { background: linear-gradient(90deg, #a88225, #f0cf65); }
+.stat-fill.battery.low {
+  background: linear-gradient(90deg, #8f222d, #e0764b);
+  animation: batteryPulse 0.9s ease-in-out infinite;
+}
+
+.stat-pct {
+  min-width: 30px;
+  font-size: clamp(0.6rem, 1.3vh, 0.7rem);
+  font-weight: 700;
+  color: #e6c66a;
+  text-align: right;
+}
+
+@keyframes batteryPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
 
 .hud-top-center {
   flex: 1 1 auto;
@@ -408,6 +425,19 @@ body {
   background: rgba(146, 22, 36, 0.68);
   border-color: #df4d5c;
   transform: scale(0.94);
+}
+
+.touch-btn.lit {
+  border-color: rgba(240, 207, 101, 0.85);
+  background: rgba(88, 70, 24, 0.78);
+  color: #fff2c4;
+  box-shadow: 0 0 14px rgba(240, 207, 101, 0.35);
+}
+
+.touch-btn.empty {
+  opacity: 0.55;
+  border-style: dashed;
+  border-color: #8f2d38;
 }
 
 .touch-btn.exhausted {

@@ -83,15 +83,6 @@ export class Player {
       this.invulnTimer = Math.max(0, this.invulnTimer - dt);
     }
 
-    if (controls.consumeFlashlight()) {
-      if (this.battery > 0) {
-        this.flashlightOn = !this.flashlightOn;
-        audio.playClick();
-      } else {
-        this.flashlightOn = false;
-      }
-    }
-
     const move = controls.getMovement();
     const moveMag = Math.hypot(move.x, move.y);
     this.isMoving = moveMag > 0.05;

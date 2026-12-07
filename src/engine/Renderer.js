@@ -110,24 +110,40 @@ export class Renderer {
     lctx.arc(px, py, auraRadius, 0, Math.PI * 2);
     lctx.fill();
 
-    // Raycasted Flashlight Cone
+    // Raycasted Flashlight Cone with low-battery dimming & flicker
+    let conePoints = null;
+    let beamIntensity = 1;
+    let maxBeam = 270;
+
     if (player.flashlightOn && player.battery > 0) {
-      const maxBeam = 265;
+      const batRatio = player.battery / 100;
+      maxBeam = player.battery < 25 ? 175 + (player.battery / 25) * 95 : 270;
+
+      if (player.battery <= 22) {
+        const flickerWave = Math.sin(elapsed * 31) * Math.sin(elapsed * 13.7);
+        beamIntensity = flickerWave > 0.55 ? 0.35 : 0.88;
+      }
+
       const spread = 0.44;
       const rays = this.flashlightRays;
+      conePoints = [{ x: px, y: py }];
+
       lctx.save();
       lctx.beginPath();
       lctx.moveTo(px, py);
       for (let i = 0; i <= rays; i++) {
         const a = player.angle - spread + (spread * 2 * i) / rays;
         const hit = level.raycast(player.x, player.y, a, maxBeam);
-        lctx.lineTo(hit.x - camX, hit.y - camY);
+        const hx = hit.x - camX;
+        const hy = hit.y - camY;
+        conePoints.push({ x: hx, y: hy });
+        lctx.lineTo(hx, hy);
       }
       lctx.closePath();
 
       const beamGrad = lctx.createRadialGradient(px, py, 10, px, py, maxBeam);
-      beamGrad.addColorStop(0, "rgba(0,0,0,0.98)");
-      beamGrad.addColorStop(0.65, "rgba(0,0,0,0.72)");
+      beamGrad.addColorStop(0, `rgba(0,0,0,${(0.98 * beamIntensity).toFixed(2)})`);
+      beamGrad.addColorStop(0.65, `rgba(0,0,0,${(0.72 * beamIntensity).toFixed(2)})`);
       beamGrad.addColorStop(1, "rgba(0,0,0,0)");
       lctx.fillStyle = beamGrad;
       lctx.fill();
@@ -150,5 +166,24 @@ export class Renderer {
     }
 
     this.ctx.drawImage(this.lightCanvas, 0, 0, this.viewWidth, this.viewHeight);
+
+    // Subtle warm halogen tint inside the flashlight cone
+    if (conePoints && conePoints.length > 2) {
+      const ctx = this.ctx;
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(conePoints[0].x, conePoints[0].y);
+      for (let i = 1; i < conePoints.length; i++) {
+        ctx.lineTo(conePoints[i].x, conePoints[i].y);
+      }
+      ctx.closePath();
+      const tint = ctx.createRadialGradient(px, py, 8, px, py, maxBeam);
+      tint.addColorStop(0, `rgba(255, 232, 168, ${(0.12 * beamIntensity).toFixed(3)})`);
+      tint.addColorStop(0.7, `rgba(240, 198, 120, ${(0.05 * beamIntensity).toFixed(3)})`);
+      tint.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = tint;
+      ctx.fill();
+      ctx.restore();
+    }
   }
 }

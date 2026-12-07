@@ -10,6 +10,7 @@ export class UIManager {
     this.barSanity = document.getElementById("bar-sanity");
     this.barStamina = document.getElementById("bar-stamina");
     this.barBattery = document.getElementById("bar-battery");
+    this.batteryPct = document.getElementById("battery-pct");
 
     this.floorBadge = document.getElementById("floor-badge");
     this.objectiveBanner = document.getElementById("objective-banner");
@@ -32,6 +33,7 @@ export class UIManager {
 
     this.touchControls = document.getElementById("touch-controls");
     this.btnTouchSprint = document.getElementById("btn-touch-sprint");
+    this.btnTouchFlashlight = document.getElementById("btn-touch-flashlight");
     this.menuStatusMsg = document.getElementById("menu-status-msg");
 
     this.inventoryGrid = document.getElementById("inventory-grid");
@@ -130,7 +132,19 @@ export class UIManager {
     if (this.btnTouchSprint) {
       this.btnTouchSprint.classList.toggle("exhausted", Boolean(player.exhausted));
     }
-    this.barBattery.style.width = `${Math.max(0, player.battery)}%`;
+    const batPct = Math.round(Math.max(0, player.battery));
+    this.barBattery.style.width = `${batPct}%`;
+    this.barBattery.classList.toggle("low", batPct <= 20);
+    if (this.batteryPct) {
+      this.batteryPct.textContent = `${batPct}%`;
+    }
+    if (this.btnTouchFlashlight) {
+      const isLit = player.flashlightOn && player.battery > 0;
+      const isEmpty = player.battery <= 0;
+      this.btnTouchFlashlight.classList.toggle("lit", isLit);
+      this.btnTouchFlashlight.classList.toggle("empty", isEmpty);
+      this.btnTouchFlashlight.setAttribute("aria-pressed", isLit ? "true" : "false");
+    }
 
     this.floorBadge.textContent = level.currentDef.name;
     this.objectiveBanner.textContent = level.doorUnlocked

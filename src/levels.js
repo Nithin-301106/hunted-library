@@ -46,6 +46,7 @@ const FLOOR_DEFS = [
       { id: "torn_page_2", col: 12, row: 5, name: "Torn Page II" },
       { id: "torn_page_3", col: 20, row: 13, name: "Torn Page III" },
       { id: "battery_cell", col: 2, row: 13, name: "Battery Cell" },
+      { id: "battery_cell", col: 11, row: 9, name: "Battery Cell" },
       { id: "battery_cell", col: 21, row: 1, name: "Battery Cell" }
     ],
     notes: [
@@ -103,6 +104,7 @@ const FLOOR_DEFS = [
     items: [
       { id: "rune_tablet", col: 12, row: 1, name: "Ashen Rune Tablet" },
       { id: "battery_cell", col: 3, row: 13, name: "Battery Cell" },
+      { id: "battery_cell", col: 14, row: 13, name: "Battery Cell" },
       { id: "battery_cell", col: 20, row: 1, name: "Battery Cell" }
     ],
     notes: [
@@ -438,6 +440,10 @@ export class LevelManager {
       ctx.translate(item.x, item.y + bob);
 
       if (item.id === "battery_cell") {
+        ctx.fillStyle = "rgba(240, 207, 101, 0.22)";
+        ctx.beginPath();
+        ctx.arc(0, 0, 14, 0, Math.PI * 2);
+        ctx.fill();
         ctx.fillStyle = "#e0b94b";
         ctx.fillRect(-6, -8, 12, 16);
         ctx.fillStyle = "#ffffff";

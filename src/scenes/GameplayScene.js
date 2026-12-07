@@ -196,9 +196,14 @@ export class GameplayScene {
     if (interactable.type === "item") {
       const item = interactable.target;
       item.collected = true;
-      this.inventory.addItem(item.id, 1);
       this.audio.playPickup();
-      this.ui.toast(`Collected ${item.name}`);
+      if (item.id === "battery_cell" && this.player.battery < 75) {
+        this.player.rechargeBattery(45);
+        this.ui.toast("Recharged flashlight (+45% BAT).");
+      } else {
+        this.inventory.addItem(item.id, 1);
+        this.ui.toast(`Collected ${item.name}`);
+      }
       this.saveProgress();
     } else if (interactable.type === "note") {
       const note = interactable.target;
@@ -250,7 +255,29 @@ export class GameplayScene {
     if (this.playState !== PLAY_STATE.RUNNING) return;
     this.sceneTime += fixedDt;
 
+    const prevBat = this.player.battery;
+    const toggledLight = this.controls.consumeFlashlight();
+    if (toggledLight) {
+      if (this.player.battery > 0) {
+        this.player.flashlightOn = !this.player.flashlightOn;
+        this.audio.playClick();
+      } else if (this.inventory.hasItem("battery_cell")) {
+        this.inventory.removeItem("battery_cell", 1);
+        this.player.rechargeBattery(45);
+        this.player.flashlightOn = true;
+        this.audio.playPickup();
+        this.ui.toast("Used Battery Cell from Bag (+45% BAT).");
+      } else {
+        this.player.flashlightOn = false;
+        this.audio.playClick();
+        this.ui.toast("Battery depleted! Find a Battery Cell.");
+      }
+    }
+
     this.player.update(fixedDt, this.controls, this.level, this.audio, this.ghostDistance);
+    if (prevBat > 20 && this.player.battery <= 20) {
+      this.ui.toast("Flashlight battery low (20%)!");
+    }
     const ghostResult = this.ghost.update(fixedDt, this.player, this.level, this.audio);
     this.ghostDistance = ghostResult.distance;
 
