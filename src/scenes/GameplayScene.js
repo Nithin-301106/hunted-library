@@ -385,7 +385,8 @@ export class GameplayScene {
       camera: this.camera,
       player: this.player,
       level: this.level,
-      elapsed: this.sceneTime
+      elapsed: this.sceneTime,
+      ghostDistance: this.ghostDistance
     });
   }
 }

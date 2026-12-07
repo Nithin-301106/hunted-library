@@ -20,7 +20,9 @@ export class Renderer {
     this.viewHeight = 540;
     this.dpr = 1;
     this.maxDpr = 2;
-    this.flashlightRays = 24;
+    this.flashlightRays = 28;
+    this.auraRays = 28;
+    this.sconceRays = 16;
   }
 
   resize() {
@@ -45,7 +47,9 @@ export class Renderer {
 
   reduceQualityForMobile() {
     this.maxDpr = 1.25;
-    this.flashlightRays = 16;
+    this.flashlightRays = 18;
+    this.auraRays = 18;
+    this.sconceRays = 12;
     this.resize();
   }
 
@@ -83,7 +87,23 @@ export class Renderer {
     this.ctx.restore();
   }
 
-  renderLighting({ camera, player, level, elapsed }) {
+  _tracePolygon(ctx, level, worldX, worldY, camX, camY, startAngle, endAngle, rays, maxDist) {
+    const points = [{ x: worldX - camX, y: worldY - camY }];
+    ctx.beginPath();
+    ctx.moveTo(points[0].x, points[0].y);
+    for (let i = 0; i <= rays; i++) {
+      const a = startAngle + ((endAngle - startAngle) * i) / rays;
+      const hit = level.raycast(worldX, worldY, a, maxDist);
+      const hx = hit.x - camX;
+      const hy = hit.y - camY;
+      points.push({ x: hx, y: hy });
+      ctx.lineTo(hx, hy);
+    }
+    ctx.closePath();
+    return points;
+  }
+
+  renderLighting({ camera, player, level, elapsed, ghostDistance = 999 }) {
     const lctx = this.lightCtx;
     const camX = Math.round(camera.getRenderX());
     const camY = Math.round(camera.getRenderY());
@@ -91,8 +111,9 @@ export class Renderer {
     lctx.globalCompositeOperation = "source-over";
     lctx.clearRect(0, 0, this.viewWidth, this.viewHeight);
 
-    const darknessAlpha = 0.92 + (1 - player.sanity / 100) * 0.06;
-    lctx.fillStyle = `rgba(4, 3, 9, ${Math.min(0.98, darknessAlpha)})`;
+    // Deep pitch-black darkness overlay across unlit environment
+    const darknessAlpha = 0.93 + (1 - player.sanity / 100) * 0.05;
+    lctx.fillStyle = `rgba(3, 2, 7, ${Math.min(0.985, darknessAlpha)})`;
     lctx.fillRect(0, 0, this.viewWidth, this.viewHeight);
 
     lctx.globalCompositeOperation = "destination-out";
@@ -100,101 +121,118 @@ export class Renderer {
     const px = player.x - camX;
     const py = player.y - camY;
 
-    // Close ambient aura around player
-    const auraRadius = player.isHiding ? 44 : 68;
-    const aura = lctx.createRadialGradient(px, py, 8, px, py, auraRadius);
+    // Shadow-casted close ambient aura around player (blocked by walls & tall bookshelves)
+    const auraRadius = player.isHiding ? 44 : 70;
+    lctx.save();
+    this._tracePolygon(lctx, level, player.x, player.y, camX, camY, 0, Math.PI * 2, this.auraRays, auraRadius);
+    const aura = lctx.createRadialGradient(px, py, 6, px, py, auraRadius);
     aura.addColorStop(0, "rgba(0,0,0,0.92)");
+    aura.addColorStop(0.6, "rgba(0,0,0,0.45)");
     aura.addColorStop(1, "rgba(0,0,0,0)");
     lctx.fillStyle = aura;
-    lctx.beginPath();
-    lctx.arc(px, py, auraRadius, 0, Math.PI * 2);
     lctx.fill();
+    lctx.restore();
 
-    // Raycasted Flashlight Cone with low-battery dimming & flicker
+    // Raycasted Flashlight Cone with shadow casting, low-battery & ghost-proximity flicker
     let conePoints = null;
     let beamIntensity = 1;
-    let maxBeam = 270;
+    let maxBeam = 275;
 
     if (player.flashlightOn && player.battery > 0) {
-      const batRatio = player.battery / 100;
-      maxBeam = player.battery < 25 ? 175 + (player.battery / 25) * 95 : 270;
+      maxBeam = player.battery < 25 ? 175 + (player.battery / 25) * 100 : 275;
 
       if (player.battery <= 22) {
-        const flickerWave = Math.sin(elapsed * 31) * Math.sin(elapsed * 13.7);
-        beamIntensity = flickerWave > 0.55 ? 0.35 : 0.88;
+        const lowWave = Math.sin(elapsed * 31) * Math.sin(elapsed * 13.7);
+        beamIntensity = lowWave > 0.52 ? 0.32 : 0.88;
+      } else if (ghostDistance < 170 && !player.isHiding) {
+        const fearWave = Math.sin(elapsed * 43) * Math.cos(elapsed * 19);
+        if (fearWave > 0.72) beamIntensity = 0.55;
       }
 
       const spread = 0.44;
-      const rays = this.flashlightRays;
-      conePoints = [{ x: px, y: py }];
-
       lctx.save();
-      lctx.beginPath();
-      lctx.moveTo(px, py);
-      for (let i = 0; i <= rays; i++) {
-        const a = player.angle - spread + (spread * 2 * i) / rays;
-        const hit = level.raycast(player.x, player.y, a, maxBeam);
-        const hx = hit.x - camX;
-        const hy = hit.y - camY;
-        conePoints.push({ x: hx, y: hy });
-        lctx.lineTo(hx, hy);
-      }
-      lctx.closePath();
+      conePoints = this._tracePolygon(
+        lctx,
+        level,
+        player.x,
+        player.y,
+        camX,
+        camY,
+        player.angle - spread,
+        player.angle + spread,
+        this.flashlightRays,
+        maxBeam
+      );
 
       const beamGrad = lctx.createRadialGradient(px, py, 10, px, py, maxBeam);
-      beamGrad.addColorStop(0, `rgba(0,0,0,${(0.98 * beamIntensity).toFixed(2)})`);
-      beamGrad.addColorStop(0.65, `rgba(0,0,0,${(0.72 * beamIntensity).toFixed(2)})`);
+      beamGrad.addColorStop(0, `rgba(0,0,0,${(0.99 * beamIntensity).toFixed(2)})`);
+      beamGrad.addColorStop(0.65, `rgba(0,0,0,${(0.75 * beamIntensity).toFixed(2)})`);
       beamGrad.addColorStop(1, "rgba(0,0,0,0)");
       lctx.fillStyle = beamGrad;
       lctx.fill();
       lctx.restore();
     }
 
-    // Flickering wall sconces (frustum culled for mobile performance)
+    // Shadow-casted flickering crimson wall sconces
+    const visibleSconces = [];
     for (const s of level.sconces) {
-      if (!camera.isRectVisible(s.x - 100, s.y - 100, 200, 200, 10)) continue;
+      if (!camera.isRectVisible(s.x - 115, s.y - 115, 230, 230, 12)) continue;
+      const flicker =
+        0.88 +
+        0.07 * Math.sin(elapsed * 9.5 + s.x) +
+        0.05 * Math.sin(elapsed * 23.3 + s.y);
+      const radius = 94 * flicker;
       const sx = s.x - camX;
       const sy = s.y - camY;
-      const r = 92 + Math.sin(elapsed * 6 + s.x) * 6;
-      const grad = lctx.createRadialGradient(sx, sy, 6, sx, sy, r);
+
+      lctx.save();
+      const poly = this._tracePolygon(lctx, level, s.x, s.y, camX, camY, 0, Math.PI * 2, this.sconceRays, radius);
+      const grad = lctx.createRadialGradient(sx, sy, 5, sx, sy, radius);
       grad.addColorStop(0, "rgba(0,0,0,0.88)");
+      grad.addColorStop(0.6, "rgba(0,0,0,0.42)");
       grad.addColorStop(1, "rgba(0,0,0,0)");
       lctx.fillStyle = grad;
-      lctx.beginPath();
-      lctx.arc(sx, sy, r, 0, Math.PI * 2);
       lctx.fill();
+      lctx.restore();
+
+      visibleSconces.push({ sx, sy, radius, flicker, poly });
     }
 
     this.ctx.drawImage(this.lightCanvas, 0, 0, this.viewWidth, this.viewHeight);
 
-    // Blood-red atmospheric sconce halos & eerie crimson haze
+    // Blood-red atmospheric sconce halos clipped to their shadow polygons
     const ctx = this.ctx;
-    for (const s of level.sconces) {
-      if (!camera.isRectVisible(s.x - 115, s.y - 115, 230, 230, 10)) continue;
-      const sx = s.x - camX;
-      const sy = s.y - camY;
-      const r = 104 + Math.sin(elapsed * 6 + s.x) * 7;
-      const crimson = ctx.createRadialGradient(sx, sy, 4, sx, sy, r);
-      crimson.addColorStop(0, "rgba(175, 18, 32, 0.28)");
-      crimson.addColorStop(0.55, "rgba(96, 8, 18, 0.12)");
+    for (const sc of visibleSconces) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(sc.poly[0].x, sc.poly[0].y);
+      for (let i = 1; i < sc.poly.length; i++) {
+        ctx.lineTo(sc.poly[i].x, sc.poly[i].y);
+      }
+      ctx.closePath();
+
+      const crimson = ctx.createRadialGradient(sc.sx, sc.sy, 4, sc.sx, sc.sy, sc.radius * 1.1);
+      crimson.addColorStop(0, `rgba(182, 18, 34, ${(0.3 * sc.flicker).toFixed(3)})`);
+      crimson.addColorStop(0.55, `rgba(98, 8, 18, ${(0.13 * sc.flicker).toFixed(3)})`);
       crimson.addColorStop(1, "rgba(0, 0, 0, 0)");
       ctx.fillStyle = crimson;
-      ctx.beginPath();
-      ctx.arc(sx, sy, r, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
     }
 
-    // Subtle blood-red edge vignette across the gothic halls
+    // Oppressive peripheral darkness & blood-red gothic edge vignette
+    const sanityTighten = 0.24 + (player.sanity / 100) * 0.08;
     const edgeHaze = ctx.createRadialGradient(
       this.viewWidth * 0.5,
       this.viewHeight * 0.5,
-      Math.min(this.viewWidth, this.viewHeight) * 0.28,
+      Math.min(this.viewWidth, this.viewHeight) * sanityTighten,
       this.viewWidth * 0.5,
       this.viewHeight * 0.5,
-      Math.max(this.viewWidth, this.viewHeight) * 0.7
+      Math.max(this.viewWidth, this.viewHeight) * 0.72
     );
     edgeHaze.addColorStop(0, "rgba(0, 0, 0, 0)");
-    edgeHaze.addColorStop(1, "rgba(64, 4, 12, 0.22)");
+    edgeHaze.addColorStop(0.7, "rgba(42, 3, 9, 0.16)");
+    edgeHaze.addColorStop(1, "rgba(6, 1, 4, 0.52)");
     ctx.fillStyle = edgeHaze;
     ctx.fillRect(0, 0, this.viewWidth, this.viewHeight);
 
