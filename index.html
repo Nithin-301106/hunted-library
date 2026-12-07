@@ -91,6 +91,11 @@
           </div>
         </div>
 
+        <button id="btn-touch-bag" class="touch-bag-pill" type="button" aria-label="Open Mobile Inventory">
+          <span>BAG</span>
+          <span id="touch-bag-count" class="badge">0</span>
+        </button>
+
         <div class="action-cluster">
           <button id="btn-touch-flashlight" class="touch-btn secondary" type="button">
             <span>LIGHT</span>
@@ -250,16 +255,22 @@
       </div>
     </section>
 
-    <!-- Inventory Drawer -->
+    <!-- Mobile & Desktop Inventory Drawer -->
     <section id="screen-inventory" class="modal-screen hidden">
-      <div class="panel wide-panel">
-        <div class="panel-header">
-          <h2>Satchel &amp; Clues</h2>
+      <div class="panel gothic-panel mobile-inv-panel">
+        <div class="panel-header inv-header">
+          <div>
+            <h2>Satchel &amp; Clues</h2>
+            <span id="inv-summary" class="inv-summary">0 items carried</span>
+          </div>
           <button id="btn-close-inventory" class="close-btn" type="button">&times;</button>
         </div>
-        <div id="inventory-grid" class="inventory-grid"></div>
-        <div id="inventory-detail" class="inventory-detail">
-          Select an item or torn page to inspect it.
+        <div id="inventory-tabs" class="inventory-tabs" role="tablist" aria-label="Inventory Categories"></div>
+        <div class="inventory-layout">
+          <div id="inventory-grid" class="inventory-grid"></div>
+          <div id="inventory-detail" class="inventory-detail">
+            Select an item to inspect or use it.
+          </div>
         </div>
       </div>
     </section>

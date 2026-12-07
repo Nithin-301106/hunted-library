@@ -163,9 +163,50 @@ export class GameplayScene {
     this.ui.renderInventory(
       this.inventory,
       (itemId) => this._useInventoryItem(itemId),
-      (itemId) => this._dropInventoryItem(itemId)
+      (itemId) => this._dropInventoryItem(itemId),
+      (itemId) => this._inspectInventoryItem(itemId)
     );
     this.ui.setInventoryVisible(true);
+  }
+
+  _inspectInventoryItem(itemId) {
+    const def = ITEM_CATALOG[itemId];
+    if (!def) return;
+    this.audio.playPage();
+    this.ui.setInventoryVisible(false);
+    this.ui.showNote(def.name, def.inspectText || def.description, () => {
+      if (this.playState === PLAY_STATE.MODAL) {
+        this.ui.renderInventory(
+          this.inventory,
+          (id) => this._useInventoryItem(id),
+          (id) => this._dropInventoryItem(id),
+          (id) => this._inspectInventoryItem(id)
+        );
+        this.ui.setInventoryVisible(true);
+      } else {
+        this.controls.resetTransient();
+      }
+    });
+  }
+
+  _openExitPuzzle() {
+    this.playState = PLAY_STATE.MODAL;
+    this.puzzles.open(
+      this.level.currentDef.puzzle,
+      () => {
+        this.level.unlockDoor();
+        this.renderer.invalidateStaticCache();
+        this.audio.playDoorUnlock();
+        this.playState = PLAY_STATE.RUNNING;
+        this.controls.resetTransient();
+        this.saveProgress();
+        this.ui.toast(`${this.level.currentDef.door.label} unlocked!`);
+      },
+      () => {
+        this.playState = PLAY_STATE.RUNNING;
+        this.controls.resetTransient();
+      }
+    );
   }
 
   closeInventory() {
@@ -192,7 +233,11 @@ export class GameplayScene {
   }
 
   _useInventoryItem(itemId) {
-    if (itemId === "battery_cell" && this.inventory.hasItem("battery_cell")) {
+    if (!this.inventory.hasItem(itemId)) return;
+    const def = ITEM_CATALOG[itemId];
+    if (!def) return;
+
+    if (itemId === "battery_cell") {
       if (this.player.battery >= 99) {
         this.ui.toast("Flashlight battery is already full.");
         return;
@@ -200,7 +245,78 @@ export class GameplayScene {
       this.inventory.removeItem("battery_cell", 1);
       this.player.rechargeBattery(45);
       this.audio.playPickup();
-      this.ui.toast("Replaced battery cell (+45% BAT).");
+      this.ui.toast("Inserted Battery Cell (+45% BAT).");
+      this.saveProgress();
+      return;
+    }
+
+    if (itemId === "lavender_salts") {
+      if (this.player.sanity >= 99) {
+        this.ui.toast("Your mind is already steady.");
+        return;
+      }
+      this.inventory.removeItem("lavender_salts", 1);
+      this.player.sanity = Math.min(100, this.player.sanity + 22);
+      this.audio.playPickup();
+      this.ui.toast("Inhaled Lavender Salts (+22% SAN).");
+      this.saveProgress();
+      return;
+    }
+
+    if (def.category === "key") {
+      const lockedDoor = this.level.findNearbyLockedDoor(this.player.x, this.player.y, 62);
+      if (lockedDoor && lockedDoor.keyId === itemId) {
+        this.inventory.removeItem(itemId, 1);
+        this.level.unlockInteriorDoor(lockedDoor.col, lockedDoor.row);
+        this.renderer.invalidateStaticCache();
+        this.audio.playDoorUnlock();
+        this.closeInventory();
+        this.ui.toast(`Unlocked ${lockedDoor.label} with ${def.name}!`);
+        this.saveProgress();
+      } else if (lockedDoor) {
+        const needed = ITEM_CATALOG[lockedDoor.keyId]?.name || "matching key";
+        this.audio.playClick();
+        this.ui.toast(`Wrong key — ${lockedDoor.label} needs ${needed}.`);
+      } else {
+        this.audio.playClick();
+        this.ui.toast(`Stand beside a locked door to use ${def.name}.`);
+      }
+      return;
+    }
+
+    if (itemId === "brass_bell") {
+      this.audio.playObjectDrop();
+      this.closeInventory();
+      this.ui.toast("You rang the Brass Bell — sharp echo resounded!");
+      this.emitNoise(this.player.x, this.player.y, 360, "ringing of the Library Brass Bell", "240, 190, 92");
+      return;
+    }
+
+    if (def.category === "book") {
+      if (this.inventory.markBookStudied(itemId)) {
+        const bonus = def.sanityBonus || 18;
+        this.player.sanity = Math.min(100, this.player.sanity + bonus);
+        this.ui.toast(`Studied ${def.name} (+${bonus}% SAN).`);
+        this.saveProgress();
+      }
+      this._inspectInventoryItem(itemId);
+      return;
+    }
+
+    if (def.category === "note") {
+      this._inspectInventoryItem(itemId);
+      return;
+    }
+
+    if (def.category === "puzzle") {
+      const doorPos = this.level.getDoorWorldPos();
+      const nearExit = Math.hypot(doorPos.x - this.player.x, doorPos.y - this.player.y) <= TILE_SIZE * 1.4;
+      if (nearExit && !this.level.doorUnlocked) {
+        this.ui.setInventoryVisible(false);
+        this._openExitPuzzle();
+      } else {
+        this._inspectInventoryItem(itemId);
+      }
     }
   }
 
@@ -234,8 +350,8 @@ export class GameplayScene {
     }
 
     for (const note of this.level.notes) {
-      if (Math.hypot(note.x - this.player.x, note.y - this.player.y) <= interactDist) {
-        return { type: "note", target: note, label: `Read ${note.title}` };
+      if (!note.read && Math.hypot(note.x - this.player.x, note.y - this.player.y) <= interactDist) {
+        return { type: "note", target: note, label: `Collect ${note.title}` };
       }
     }
 
@@ -256,6 +372,16 @@ export class GameplayScene {
     const propTile = this.level.findNearbyInteractiveTile(this.player.x, this.player.y, 50, ["d", "S", "U", "B"]);
     if (propTile) {
       if (propTile.type === "d") {
+        const locked = this.level.getLockedDoorInfo(propTile.col, propTile.row);
+        if (locked) {
+          const hasKey = this.inventory.hasItem(locked.keyId);
+          const keyName = ITEM_CATALOG[locked.keyId]?.name || "Key";
+          return {
+            type: "locked_door",
+            target: { ...propTile, ...locked },
+            label: hasKey ? `Unlock ${locked.label} (${keyName})` : `Locked: Needs ${keyName}`
+          };
+        }
         const isOpen = this.level.isTileOpen(propTile.col, propTile.row);
         return { type: "interior_door", target: propTile, label: isOpen ? "Close Wooden Door" : "Open Wooden Door" };
       }
@@ -331,6 +457,20 @@ export class GameplayScene {
       this.audio.playClick();
     } else if (interactable.type === "hide_spot") {
       this._toggleHiding();
+    } else if (interactable.type === "locked_door") {
+      const { col, row, keyId, label } = interactable.target;
+      const keyName = ITEM_CATALOG[keyId]?.name || "Matching Key";
+      if (this.inventory.hasItem(keyId)) {
+        this.inventory.removeItem(keyId, 1);
+        this.level.unlockInteriorDoor(col, row);
+        this.renderer.invalidateStaticCache();
+        this.audio.playDoorUnlock();
+        this.ui.toast(`Unlocked ${label} with ${keyName}!`);
+        this.saveProgress();
+      } else {
+        this.audio.playClick();
+        this.ui.toast(`Locked — find the ${keyName}.`);
+      }
     } else if (interactable.type === "interior_door") {
       const { col, row, x, y } = interactable.target;
       const opened = this.level.toggleTileOpen(col, row);
@@ -355,13 +495,13 @@ export class GameplayScene {
       }
       this.level.markSearched(col, row);
       if ((col + row) % 2 === 0) {
-        this.player.rechargeBattery(35);
+        this.inventory.addItem("battery_cell", 1);
         this.audio.playPickup();
-        this.ui.toast("Found a spare Battery Cell inside (+35% BAT)!");
+        this.ui.toast("Found a Battery Cell inside (Added to Bag)!");
       } else {
-        this.player.sanity = Math.min(100, this.player.sanity + 18);
-        this.audio.playPage();
-        this.ui.toast("Found calming lavender salts (+18% SAN).");
+        this.inventory.addItem("lavender_salts", 1);
+        this.audio.playPickup();
+        this.ui.toast("Found Lavender Salts inside (Added to Bag)!");
       }
       this.emitNoise(x, y, 210, "cupboard rattling", "186, 152, 112");
       this.saveProgress();
@@ -383,41 +523,22 @@ export class GameplayScene {
       const item = interactable.target;
       item.collected = true;
       this.audio.playPickup();
-      if (item.id === "battery_cell" && this.player.battery < 75) {
-        this.player.rechargeBattery(45);
-        this.ui.toast("Recharged flashlight (+45% BAT).");
-      } else {
-        this.inventory.addItem(item.id, 1);
-        this.ui.toast(`Collected ${item.name}`);
-      }
+      this.inventory.addItem(item.id, 1);
+      this.ui.toast(`Collected ${item.name}`);
       this.saveProgress();
     } else if (interactable.type === "note") {
       const note = interactable.target;
       note.read = true;
+      this.inventory.addItem(note.id, 1);
       this.audio.playPage();
+      this.saveProgress();
       this.playState = PLAY_STATE.MODAL;
       this.ui.showNote(note.title, note.body, () => {
         this.playState = PLAY_STATE.RUNNING;
         this.controls.resetTransient();
       });
     } else if (interactable.type === "puzzle") {
-      this.playState = PLAY_STATE.MODAL;
-      this.puzzles.open(
-        this.level.currentDef.puzzle,
-        () => {
-          this.level.unlockDoor();
-          this.renderer.invalidateStaticCache();
-          this.audio.playDoorUnlock();
-          this.playState = PLAY_STATE.RUNNING;
-          this.controls.resetTransient();
-          this.saveProgress();
-          this.ui.toast(`${this.level.currentDef.door.label} unlocked!`);
-        },
-        () => {
-          this.playState = PLAY_STATE.RUNNING;
-          this.controls.resetTransient();
-        }
-      );
+      this._openExitPuzzle();
     } else if (interactable.type === "exit") {
       if (this.level.floorIndex + 1 < this.level.getFloorCount()) {
         this.audio.playDoorUnlock();
@@ -546,6 +667,7 @@ export class GameplayScene {
         this.openInventory();
       } else if (this.playState === PLAY_STATE.MODAL && !this.puzzles.isOpen()) {
         this.closeInventory();
+        this.ui.hideNote();
       }
       return;
     }

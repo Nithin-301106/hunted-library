@@ -1,3 +1,16 @@
+import { ITEM_CATEGORIES } from "./inventory.js";
+
+const ITEM_ICONS = {
+  key: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="7.5" cy="12" r="4"/><path d="M11.5 12H21M17 12v3.5M20 12v2.5"/></svg>`,
+  battery: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="6" width="12" height="14" rx="2"/><path d="M9 6V3h6v3M12 10v6M9.5 13h5"/></svg>`,
+  vial: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 3h6M10 3v5l-4.5 8.5A2 2 0 0 0 7.2 20h9.6a2 2 0 0 0 1.7-3.5L14 8V3"/></svg>`,
+  bell: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M10.3 20a2 2 0 0 0 3.4 0"/></svg>`,
+  page: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 11h6M9 15h4"/></svg>`,
+  rune: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 3 20 8 20 16 12 21 4 16 4 8"/><path d="M12 7v10M8.5 10.5 15.5 14"/></svg>`,
+  note: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="4" width="14" height="16" rx="1.5"/><path d="M8.5 9h7M8.5 13h7M8.5 17h4.5"/></svg>`,
+  book: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21z"/><path d="M4 18.5V5.5M9 7h7M9 11h5"/></svg>`
+};
+
 /**
  * Manages DOM HUD updates, modals, inventory drawer, lore notes, and notifications.
  */
@@ -15,6 +28,7 @@ export class UIManager {
     this.floorBadge = document.getElementById("floor-badge");
     this.objectiveBanner = document.getElementById("objective-banner");
     this.inventoryCount = document.getElementById("inventory-count");
+    this.touchBagCount = document.getElementById("touch-bag-count");
     this.btnAudio = document.getElementById("btn-hud-audio");
 
     this.statusPill = document.getElementById("status-pill");
@@ -37,8 +51,12 @@ export class UIManager {
     this.btnTouchHide = document.getElementById("btn-touch-hide");
     this.menuStatusMsg = document.getElementById("menu-status-msg");
 
+    this.inventoryTabs = document.getElementById("inventory-tabs");
+    this.invSummary = document.getElementById("inv-summary");
     this.inventoryGrid = document.getElementById("inventory-grid");
     this.inventoryDetail = document.getElementById("inventory-detail");
+    this.activeInvCategory = "all";
+    this.selectedInvId = null;
 
     this.noteTitle = document.getElementById("note-title");
     this.noteBody = document.getElementById("note-body");
@@ -155,7 +173,11 @@ export class UIManager {
     this.objectiveBanner.textContent = level.doorUnlocked
       ? `Door unlocked — head to the ${level.currentDef.door.label}`
       : level.currentDef.objective;
-    this.inventoryCount.textContent = String(inventory.getTotalCount());
+    const totalItems = String(inventory.getTotalCount());
+    this.inventoryCount.textContent = totalItems;
+    if (this.touchBagCount) {
+      this.touchBagCount.textContent = totalItems;
+    }
 
     this.statusPill.classList.toggle("hidden", !player.isHiding);
     if (player.isHiding) {
@@ -176,36 +198,99 @@ export class UIManager {
     this.fearOverlay.classList.toggle("danger", inDanger || player.health <= 30);
   }
 
-  renderInventory(inventory, onUseItem, onDropItem = null) {
-    const items = inventory.getAll();
+  renderInventory(inventory, onUseItem, onDropItem = null, onInspectItem = null) {
+    const totalCarried = inventory.getTotalCount();
+    if (this.invSummary) {
+      this.invSummary.textContent = `${totalCarried} ${totalCarried === 1 ? "item" : "items"} carried`;
+    }
+
+    if (this.inventoryTabs) {
+      this.inventoryTabs.innerHTML = "";
+      for (const cat of ITEM_CATEGORIES) {
+        const count = inventory.getCountByCategory(cat.id);
+        const tabBtn = document.createElement("button");
+        tabBtn.type = "button";
+        tabBtn.className = "inv-tab" + (this.activeInvCategory === cat.id ? " active" : "");
+        tabBtn.setAttribute("role", "tab");
+        tabBtn.setAttribute("aria-selected", this.activeInvCategory === cat.id ? "true" : "false");
+        tabBtn.innerHTML = `<span>${cat.label}</span><span class="inv-tab-count">(${count})</span>`;
+        tabBtn.addEventListener("click", () => {
+          this.activeInvCategory = cat.id;
+          this.renderInventory(inventory, onUseItem, onDropItem, onInspectItem);
+        });
+        this.inventoryTabs.appendChild(tabBtn);
+      }
+    }
+
+    const items = inventory.getAll(this.activeInvCategory);
     this.inventoryGrid.innerHTML = "";
 
     if (items.length === 0) {
-      this.inventoryGrid.innerHTML = `<div class="muted">Your satchel is empty.</div>`;
-      this.inventoryDetail.textContent = "Search bookshelves, cupboards, and desks for pages, bells, and battery cells.";
+      const catLabel = ITEM_CATEGORIES.find((c) => c.id === this.activeInvCategory)?.label || "Bag";
+      this.inventoryGrid.innerHTML = `<div class="muted">${
+        this.activeInvCategory === "all"
+          ? "Your satchel is empty."
+          : `No ${catLabel.toLowerCase()} collected yet.`
+      }</div>`;
+      this.inventoryDetail.innerHTML = `<p class="inv-inspect-desc">Search desks, cupboards, alcoves, and aisles for keys, notes, battery cells, puzzle relics, and ancient books.</p>`;
       return;
     }
 
-    let selectedId = items[0].id;
+    if (!this.selectedInvId || !items.some((item) => item.id === this.selectedInvId)) {
+      this.selectedInvId = items[0].id;
+    }
+
     const renderDetail = (item) => {
       this.inventoryDetail.innerHTML = "";
-      const text = document.createElement("span");
-      text.textContent = `${item.name}: ${item.description}`;
-      this.inventoryDetail.appendChild(text);
+      const iconHtml = ITEM_ICONS[item.icon] || ITEM_ICONS.page;
+      const statusText =
+        item.category === "book"
+          ? item.studied
+            ? "Book • Studied"
+            : `Book • Unstudied (+${item.sanityBonus || 15}% SAN)`
+          : item.category;
+
+      const head = document.createElement("div");
+      head.className = "inv-inspect-head";
+      head.innerHTML = `
+        <div class="inv-inspect-icon" aria-hidden="true">${iconHtml}</div>
+        <div>
+          <h3 class="inv-inspect-title">${item.name}</h3>
+          <div class="inv-inspect-tag">${statusText} &bull; x${item.quantity}</div>
+        </div>
+      `;
+
+      const desc = document.createElement("p");
+      desc.className = "inv-inspect-desc";
+      desc.textContent = item.description;
 
       const btnWrap = document.createElement("div");
-      btnWrap.style.display = "flex";
-      btnWrap.style.gap = "8px";
-      btnWrap.style.flexShrink = "0";
+      btnWrap.className = "inv-action-bar";
+
+      if (onInspectItem && item.inspectText) {
+        const inspectBtn = document.createElement("button");
+        inspectBtn.type = "button";
+        inspectBtn.className = "menu-btn gothic-btn small";
+        inspectBtn.textContent = "Inspect";
+        inspectBtn.addEventListener("click", () => {
+          onInspectItem(item.id);
+        });
+        btnWrap.appendChild(inspectBtn);
+      }
 
       if (item.usable) {
         const useBtn = document.createElement("button");
         useBtn.type = "button";
-        useBtn.className = "menu-btn primary";
-        useBtn.textContent = "Use";
+        useBtn.className = "menu-btn gothic-btn primary small";
+        useBtn.textContent =
+          item.category === "book" && item.studied
+            ? "Read Tome"
+            : item.useLabel || "Use";
         useBtn.addEventListener("click", () => {
           onUseItem(item.id);
-          this.renderInventory(inventory, onUseItem, onDropItem);
+          if (!this.screenInventory.classList.contains("hidden")) {
+            this.renderInventory(inventory, onUseItem, onDropItem, onInspectItem);
+          }
         });
         btnWrap.appendChild(useBtn);
       }
@@ -213,7 +298,7 @@ export class UIManager {
       if (onDropItem && item.droppable !== false) {
         const dropBtn = document.createElement("button");
         dropBtn.type = "button";
-        dropBtn.className = "menu-btn gothic-btn small";
+        dropBtn.className = "menu-btn gothic-btn danger small";
         dropBtn.textContent = "Drop";
         dropBtn.addEventListener("click", () => {
           onDropItem(item.id);
@@ -221,21 +306,26 @@ export class UIManager {
         btnWrap.appendChild(dropBtn);
       }
 
-      if (btnWrap.children.length > 0) {
-        this.inventoryDetail.appendChild(btnWrap);
-      }
+      this.inventoryDetail.append(head, desc, btnWrap);
     };
 
     for (const item of items) {
+      const iconHtml = ITEM_ICONS[item.icon] || ITEM_ICONS.page;
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "inv-slot" + (item.id === selectedId ? " selected" : "");
+      btn.className = "inv-slot" + (item.id === this.selectedInvId ? " selected" : "");
       btn.innerHTML = `
+        <div class="inv-slot-top">
+          <span class="inv-slot-icon" aria-hidden="true">${iconHtml}</span>
+          <span class="inv-slot-qty">x${item.quantity}</span>
+        </div>
         <div class="inv-slot-name">${item.name}</div>
-        <div class="inv-slot-qty">x${item.quantity}</div>
+        <div class="inv-slot-meta">
+          <span class="inv-slot-cat">${item.category}</span>
+        </div>
       `;
       btn.addEventListener("click", () => {
-        selectedId = item.id;
+        this.selectedInvId = item.id;
         for (const el of this.inventoryGrid.children) {
           el.classList.remove("selected");
         }
@@ -245,7 +335,8 @@ export class UIManager {
       this.inventoryGrid.appendChild(btn);
     }
 
-    renderDetail(items[0]);
+    const activeItem = items.find((i) => i.id === this.selectedInvId) || items[0];
+    renderDetail(activeItem);
   }
 
   showNote(title, body, onClose) {

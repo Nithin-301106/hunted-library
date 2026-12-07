@@ -325,6 +325,15 @@ class HuntedLibraryApp {
     document.getElementById("btn-hud-inventory").addEventListener("click", () => {
       this.gameplayScene.openInventory();
     });
+    const touchBagBtn = document.getElementById("btn-touch-bag");
+    if (touchBagBtn) {
+      touchBagBtn.addEventListener("click", (e) => {
+        e.preventDefault();
+        this.audio.unlock();
+        this.audio.playClick();
+        this.gameplayScene.openInventory();
+      });
+    }
 
     document.getElementById("btn-resume").addEventListener("click", () => {
       this.gameplayScene.togglePause(false);

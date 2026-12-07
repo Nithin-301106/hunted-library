@@ -51,6 +51,9 @@ const FLOOR_DEFS = [
       }
     ],
     door: { col: 22, row: 7, label: "Archive Door" },
+    lockedDoors: [
+      { col: 4, row: 4, keyId: "archive_key", label: "Brass-Latched Study Door" }
+    ],
     puzzle: {
       id: "floor1_cipher",
       type: "cipher",
@@ -62,6 +65,8 @@ const FLOOR_DEFS = [
       { id: "torn_page_1", col: 3, row: 1, name: "Torn Page I" },
       { id: "torn_page_2", col: 12, row: 5, name: "Torn Page II" },
       { id: "torn_page_3", col: 20, row: 13, name: "Torn Page III" },
+      { id: "archive_key", col: 18, row: 9, name: "Brass Sanctum Key" },
+      { id: "book_librarian", col: 4, row: 5, name: "Ledger of Silent Choirs" },
       { id: "brass_bell", col: 7, row: 3, name: "Library Brass Bell" },
       { id: "battery_cell", col: 2, row: 13, name: "Battery Cell" },
       { id: "battery_cell", col: 11, row: 9, name: "Battery Cell" },
@@ -137,6 +142,9 @@ const FLOOR_DEFS = [
       }
     ],
     door: { col: 22, row: 7, label: "Study Wing Stairwell" },
+    lockedDoors: [
+      { col: 19, row: 4, keyId: "study_key", label: "Rusted Wing Door" }
+    ],
     puzzle: {
       id: "floor2_cipher",
       type: "cipher",
@@ -148,6 +156,8 @@ const FLOOR_DEFS = [
       { id: "study_page_1", col: 3, row: 1, name: "Study Page I" },
       { id: "study_page_2", col: 11, row: 13, name: "Study Page II" },
       { id: "study_page_3", col: 21, row: 5, name: "Study Page III" },
+      { id: "study_key", col: 6, row: 9, name: "Flooded Study Key" },
+      { id: "book_crawler", col: 20, row: 9, name: "Sub-Stacks Bestiary" },
       { id: "brass_bell", col: 17, row: 11, name: "Library Brass Bell" },
       { id: "battery_cell", col: 2, row: 13, name: "Battery Cell" },
       { id: "battery_cell", col: 12, row: 5, name: "Battery Cell" },
@@ -222,6 +232,9 @@ const FLOOR_DEFS = [
       }
     ],
     door: { col: 22, row: 7, label: "Obsidian Vault Gate" },
+    lockedDoors: [
+      { col: 19, row: 10, keyId: "vault_key", label: "Iron-Bound Archive Door" }
+    ],
     puzzle: {
       id: "floor3_cipher",
       type: "cipher",
@@ -232,6 +245,8 @@ const FLOOR_DEFS = [
     items: [
       { id: "archive_page_1", col: 12, row: 1, name: "Forbidden Folio I" },
       { id: "archive_page_2", col: 20, row: 13, name: "Forbidden Folio II" },
+      { id: "vault_key", col: 8, row: 9, name: "Iron Vault Key" },
+      { id: "book_student", col: 16, row: 11, name: "Forgotten Scholar Diary" },
       { id: "brass_bell", col: 14, row: 9, name: "Library Brass Bell" },
       { id: "battery_cell", col: 3, row: 13, name: "Battery Cell" },
       { id: "battery_cell", col: 11, row: 7, name: "Battery Cell" },
@@ -316,6 +331,9 @@ const FLOOR_DEFS = [
       }
     ],
     door: { col: 22, row: 7, label: "Courtyard Exit Gate" },
+    lockedDoors: [
+      { col: 19, row: 4, keyId: "vault_key", label: "Keeper's Brass Gate" }
+    ],
     puzzle: {
       id: "floor4_runes",
       type: "runes",
@@ -325,6 +343,8 @@ const FLOOR_DEFS = [
     },
     items: [
       { id: "rune_tablet", col: 12, row: 1, name: "Ashen Rune Tablet" },
+      { id: "vault_key", col: 6, row: 5, name: "Iron Vault Key" },
+      { id: "book_keeper", col: 18, row: 13, name: "Codex of Iron Lanterns" },
       { id: "brass_bell", col: 16, row: 11, name: "Library Brass Bell" },
       { id: "battery_cell", col: 3, row: 13, name: "Battery Cell" },
       { id: "battery_cell", col: 14, row: 13, name: "Battery Cell" },
@@ -363,6 +383,7 @@ export class LevelManager {
     this.items = [];
     this.notes = [];
     this.doorUnlocked = false;
+    this.unlockedInteriorDoors = new Set();
     this.searchedTiles = new Set();
     this.soundRipples = [];
     this.staticVersion = 0;
@@ -401,6 +422,7 @@ export class LevelManager {
     this.sconces = this.tileMap.sconces;
     this.alcoves = this.tileMap.alcoves;
     this.doorUnlocked = unlocked;
+    this.unlockedInteriorDoors = new Set(savedState?.unlockedInteriorDoors || []);
     this.searchedTiles = new Set(savedState?.searchedTileKeys || []);
     this.soundRipples = [];
     this.staticVersion++;
@@ -498,6 +520,42 @@ export class LevelManager {
 
   isTileOpen(col, row) {
     return this.tileMap.isTileOpen(col, row);
+  }
+
+  getLockedDoorInfo(col, row) {
+    const key = `${col},${row}`;
+    if (this.unlockedInteriorDoors.has(key)) return null;
+    const list = this.currentDef?.lockedDoors || [];
+    return list.find((d) => d.col === col && d.row === row) || null;
+  }
+
+  isDoorLocked(col, row) {
+    return Boolean(this.getLockedDoorInfo(col, row));
+  }
+
+  unlockInteriorDoor(col, row) {
+    const key = `${col},${row}`;
+    this.unlockedInteriorDoors.add(key);
+    if (!this.isTileOpen(col, row)) {
+      this.tileMap.setTileOpen(col, row, true);
+    }
+    this.staticVersion++;
+  }
+
+  findNearbyLockedDoor(x, y, maxDist = 56) {
+    const list = this.currentDef?.lockedDoors || [];
+    let best = null;
+    let bestDist = Infinity;
+    for (const d of list) {
+      if (this.unlockedInteriorDoors.has(`${d.col},${d.row}`)) continue;
+      const pos = this.tileToWorld(d.col, d.row);
+      const dist = Math.hypot(pos.x - x, pos.y - y);
+      if (dist <= maxDist && dist < bestDist) {
+        bestDist = dist;
+        best = { ...d, ...pos, dist };
+      }
+    }
+    return best;
   }
 
   isSearched(col, row) {
@@ -598,6 +656,7 @@ export class LevelManager {
     return {
       floorIndex: this.floorIndex,
       doorUnlocked: this.doorUnlocked,
+      unlockedInteriorDoors: Array.from(this.unlockedInteriorDoors),
       openTileKeys: Array.from(this.tileMap.openTiles),
       searchedTileKeys: Array.from(this.searchedTiles),
       collectedItemKeys: this.items.filter((i) => i.collected && !i.dropped).map((i) => i.key),
@@ -764,6 +823,24 @@ export class LevelManager {
       ctx.fill();
     }
 
+    // Locked Interior Door Brass Keyhole Indicators
+    for (const ld of this.currentDef?.lockedDoors || []) {
+      if (this.unlockedInteriorDoors.has(`${ld.col},${ld.row}`)) continue;
+      const pos = this.tileToWorld(ld.col, ld.row);
+      if (camera && !camera.isRectVisible(pos.x - 16, pos.y - 16, 32, 32, 16)) continue;
+      ctx.save();
+      ctx.translate(pos.x, pos.y);
+      ctx.fillStyle = "rgba(218, 174, 78, 0.25)";
+      ctx.beginPath();
+      ctx.arc(0, 0, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#e0b454";
+      ctx.fillRect(-5, -4, 10, 9);
+      ctx.fillStyle = "#1c130a";
+      ctx.fillRect(-1.5, -1.5, 3, 4);
+      ctx.restore();
+    }
+
     // Collectible Items
     for (const item of this.items) {
       if (item.collected) continue;
@@ -781,6 +858,41 @@ export class LevelManager {
         ctx.fillRect(-6, -8, 12, 16);
         ctx.fillStyle = "#ffffff";
         ctx.fillRect(-3, -11, 6, 3);
+      } else if (item.id === "lavender_salts") {
+        ctx.fillStyle = "rgba(176, 134, 224, 0.24)";
+        ctx.beginPath();
+        ctx.arc(0, 0, 14, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#9b72cf";
+        ctx.fillRect(-5, -5, 10, 12);
+        ctx.fillStyle = "#dfc6ff";
+        ctx.fillRect(-3, -9, 6, 4);
+      } else if (item.id.endsWith("_key")) {
+        ctx.fillStyle = "rgba(242, 204, 108, 0.28)";
+        ctx.beginPath();
+        ctx.arc(0, 0, 14, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#f0c966";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(-4, 0, 4.5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = "#f0c966";
+        ctx.fillRect(0, -1.5, 10, 3);
+        ctx.fillRect(6, 1.5, 2, 3);
+        ctx.fillRect(9, 1.5, 2, 3);
+      } else if (item.id.startsWith("book_")) {
+        ctx.fillStyle = "rgba(182, 42, 62, 0.24)";
+        ctx.beginPath();
+        ctx.arc(0, 0, 15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#6e1726";
+        ctx.fillRect(-8, -10, 16, 20);
+        ctx.strokeStyle = "#d8ad56";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(-7, -9, 14, 18);
+        ctx.fillStyle = "#d8ad56";
+        ctx.fillRect(-3, -4, 6, 8);
       } else if (item.id === "brass_bell") {
         ctx.fillStyle = "#c99a44";
         ctx.beginPath();
@@ -809,12 +921,13 @@ export class LevelManager {
       ctx.restore();
     }
 
-    // Lore Notes
+    // Collectible Lore Notes
     for (const note of this.notes) {
+      if (note.read) continue;
       if (camera && !camera.isRectVisible(note.x - 12, note.y - 12, 24, 24, 16)) continue;
       ctx.save();
       ctx.translate(note.x, note.y);
-      ctx.fillStyle = note.read ? "rgba(218, 200, 165, 0.55)" : "#f2e1bc";
+      ctx.fillStyle = "#f2e1bc";
       ctx.fillRect(-7, -6, 14, 12);
       ctx.strokeStyle = "#a87938";
       ctx.lineWidth = 1.5;
