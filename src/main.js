@@ -349,6 +349,17 @@ class HuntedLibraryApp {
       this.gameplayScene.togglePause();
     });
     document.getElementById("btn-hud-audio").addEventListener("click", () => this.toggleAudio());
+    document.getElementById("btn-hud-objectives").addEventListener("click", () => {
+      this.audio.unlock();
+      this.audio.playClick();
+      this.gameplayScene.openObjectives();
+    });
+    document.getElementById("btn-close-objectives").addEventListener("click", () => {
+      this.gameplayScene.closeObjectives();
+    });
+    document.getElementById("btn-objectives-done").addEventListener("click", () => {
+      this.gameplayScene.closeObjectives();
+    });
     document.getElementById("btn-hud-inventory").addEventListener("click", () => {
       this.gameplayScene.openInventory();
     });

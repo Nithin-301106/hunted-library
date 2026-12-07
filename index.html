@@ -70,6 +70,9 @@
         </div>
 
         <div class="hud-top-right">
+          <button id="btn-hud-objectives" class="hud-icon-btn" type="button" title="Objective Tracker">
+            Goals <span id="objectives-count" class="badge">0/40</span>
+          </button>
           <button id="btn-hud-inventory" class="hud-icon-btn" type="button" title="Inventory (I)">
             Bag <span id="inventory-count" class="badge">0</span>
           </button>
@@ -332,6 +335,24 @@
         <div class="menu-actions vertical">
           <button id="btn-end-retry" class="menu-btn primary" type="button">Try Again</button>
           <button id="btn-end-title" class="menu-btn" type="button">Return to Title</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 40-Objective Tracker Modal -->
+    <section id="screen-objectives" class="modal-screen hidden">
+      <div class="panel gothic-panel mobile-obj-panel">
+        <div class="panel-header inv-header">
+          <div>
+            <h2>Objective Tracker</h2>
+            <span id="objectives-summary" class="inv-summary">0 / 40 Objectives Completed</span>
+          </div>
+          <button id="btn-close-objectives" class="close-btn" type="button">&times;</button>
+        </div>
+        <div id="objectives-tabs" class="inventory-tabs" role="tablist" aria-label="Level Objectives"></div>
+        <div id="objectives-list" class="objectives-list"></div>
+        <div class="menu-actions" style="margin-top: 8px;">
+          <button id="btn-objectives-done" class="menu-btn gothic-btn small" type="button">Resume</button>
         </div>
       </div>
     </section>

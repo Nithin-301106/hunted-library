@@ -636,7 +636,8 @@ export class Ghost {
       stateChanged: prevState !== this.state ? this.state : null,
       fromState: prevState,
       attack: arch,
-      brokenDoor
+      brokenDoor,
+      flinching: this.flinching
     };
   }
 

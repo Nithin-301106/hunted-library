@@ -125,7 +125,7 @@ export class Player {
     return true;
   }
 
-  update(dt, controls, level, audio, ghostDistance) {
+  update(dt, controls, level, audio, ghostDistance, modifiers = null) {
     if (this.invulnTimer > 0) {
       this.invulnTimer = Math.max(0, this.invulnTimer - dt);
     }
@@ -163,7 +163,8 @@ export class Player {
     this.isSprinting = controls.isSprinting() && this.isMoving && canSprint;
 
     if (this.isSprinting) {
-      this.stamina = Math.max(0, this.stamina - 28 * dt);
+      const stmScale = modifiers?.staminaEfficiency ? 0.85 : 1;
+      this.stamina = Math.max(0, this.stamina - 28 * stmScale * dt);
       if (this.stamina <= 0) {
         this.exhausted = true;
         this.isSprinting = false;
@@ -213,7 +214,9 @@ export class Player {
     if (this.isMoving) {
       const tileUnder = level.worldToTile(this.x, this.y);
       const onCarpet = level.getTile(tileUnder.col, tileUnder.row) === "C";
-      this.noiseRadius = this.isSprinting ? (onCarpet ? 260 : 320) : (onCarpet ? 55 : 85);
+      const baseNoise = this.isSprinting ? (onCarpet ? 260 : 320) : (onCarpet ? 55 : 85);
+      const quietMult = this.isSprinting && modifiers?.quietFootsteps ? 0.8 : 1;
+      this.noiseRadius = baseNoise * quietMult;
 
       // Update 4-direction cardinal sprite facing
       if (Math.abs(move.x) >= Math.abs(move.y)) {
@@ -267,7 +270,8 @@ export class Player {
 
     // Flashlight battery drain
     if (this.flashlightOn) {
-      this.battery = Math.max(0, this.battery - 1.65 * dt);
+      const batScale = modifiers?.batteryEfficiency ? 0.85 : 1;
+      this.battery = Math.max(0, this.battery - 1.65 * batScale * dt);
       if (this.battery <= 0) {
         this.flashlightOn = false;
         audio.playClick();
@@ -276,10 +280,11 @@ export class Player {
 
     // Sanity dynamics
     const nearLight = level.sconces.some((s) => Math.hypot(s.x - this.x, s.y - this.y) < 110);
+    const sanityMult = Math.max(0.65, 1 - (modifiers?.sanityShieldLevel || 0) * 0.14);
     if (ghostDistance < 190 && !this.isHiding) {
-      this.sanity = Math.max(0, this.sanity - 7.5 * dt);
+      this.sanity = Math.max(0, this.sanity - 7.5 * sanityMult * dt);
     } else if (!this.flashlightOn && !nearLight && !this.isHiding) {
-      this.sanity = Math.max(0, this.sanity - 2.4 * dt);
+      this.sanity = Math.max(0, this.sanity - 2.4 * sanityMult * dt);
     } else if (nearLight || this.flashlightOn) {
       this.sanity = Math.min(100, this.sanity + 2.8 * dt);
     }

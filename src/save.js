@@ -1,6 +1,7 @@
 const SAVE_KEY = "hunted_library_save_v1";
 const SETTINGS_KEY = "hunted_library_settings_v1";
 const PROGRESS_KEY = "hunted_library_progress_v1";
+const OBJECTIVES_KEY = "hunted_library_objectives_v1";
 
 const DEFAULT_SETTINGS = {
   muted: false,
@@ -125,5 +126,25 @@ export class SaveManager {
     }
     this._saveProgress(p);
     return p.unlockedLevel;
+  }
+
+  loadSavedObjectives() {
+    try {
+      const raw = window.localStorage.getItem(OBJECTIVES_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  saveCompletedObjectiveIds(ids) {
+    try {
+      const unique = Array.from(new Set(Array.isArray(ids) ? ids : []));
+      window.localStorage.setItem(OBJECTIVES_KEY, JSON.stringify(unique));
+      return true;
+    } catch {
+      return false;
+    }
   }
 }

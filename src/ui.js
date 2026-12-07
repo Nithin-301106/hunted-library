@@ -32,6 +32,8 @@ export class UIManager {
     this.progKey = document.getElementById("prog-key");
     this.progBooks = document.getElementById("prog-books");
     this.progPuzzles = document.getElementById("prog-puzzles");
+    this.btnHudObjectives = document.getElementById("btn-hud-objectives");
+    this.objectivesCount = document.getElementById("objectives-count");
     this.btnHudInventory = document.getElementById("btn-hud-inventory");
     this.inventoryCount = document.getElementById("inventory-count");
     this.btnTouchBag = document.getElementById("btn-touch-bag");
@@ -51,6 +53,11 @@ export class UIManager {
     this.screenExit = document.getElementById("screen-exit");
     this.screenPause = document.getElementById("screen-pause");
     this.screenInventory = document.getElementById("screen-inventory");
+    this.screenObjectives = document.getElementById("screen-objectives");
+    this.objectivesSummary = document.getElementById("objectives-summary");
+    this.objectivesTabs = document.getElementById("objectives-tabs");
+    this.objectivesList = document.getElementById("objectives-list");
+    this.activeObjFloor = 0;
     this.screenNote = document.getElementById("screen-note");
     this.screenEnd = document.getElementById("screen-end");
 
@@ -99,6 +106,7 @@ export class UIManager {
     this.screenExit.classList.add("hidden");
     this.screenPause.classList.add("hidden");
     this.screenInventory.classList.add("hidden");
+    if (this.screenObjectives) this.screenObjectives.classList.add("hidden");
     this.screenNote.classList.add("hidden");
     this.screenEnd.classList.add("hidden");
     this.screenTitle.classList.remove("hidden");
@@ -189,9 +197,16 @@ export class UIManager {
     this.screenExit.classList.add("hidden");
     this.screenPause.classList.add("hidden");
     this.screenInventory.classList.add("hidden");
+    if (this.screenObjectives) this.screenObjectives.classList.add("hidden");
     this.screenNote.classList.add("hidden");
     this.screenEnd.classList.add("hidden");
     this.hud.classList.remove("hidden");
+  }
+
+  setObjectivesVisible(visible) {
+    if (this.screenObjectives) {
+      this.screenObjectives.classList.toggle("hidden", !visible);
+    }
   }
 
   setPauseVisible(visible) {
@@ -206,7 +221,7 @@ export class UIManager {
     this.btnAudio.textContent = muted ? "Sound: Off" : "Sound: On";
   }
 
-  updateHUD(player, level, inventory, ghostDistance, promptText, canHideNearby = false) {
+  updateHUD(player, level, inventory, ghostDistance, promptText, canHideNearby = false, objectives = null) {
     this.barHealth.style.width = `${Math.max(0, player.health)}%`;
     this.barSanity.style.width = `${Math.max(0, player.sanity)}%`;
     this.barStamina.style.width = `${Math.max(0, player.stamina)}%`;
@@ -276,6 +291,10 @@ export class UIManager {
     if (this.touchBagCount) {
       this.touchBagCount.textContent = totalItems;
     }
+    if (this.objectivesCount && objectives) {
+      const overall = objectives.getOverallStats(true);
+      this.objectivesCount.textContent = `${overall.done}/${overall.total}`;
+    }
 
     this.statusPill.classList.toggle("hidden", !player.isHiding);
     if (player.isHiding) {
@@ -303,6 +322,72 @@ export class UIManager {
       el.classList.remove("collect-pop");
       void el.offsetWidth;
       el.classList.add("collect-pop");
+    }
+  }
+
+  triggerObjectiveCompleteAnimation() {
+    const targets = [this.btnHudObjectives, this.objectiveProgress];
+    for (const el of targets) {
+      if (!el) continue;
+      el.classList.remove("collect-pop");
+      void el.offsetWidth;
+      el.classList.add("collect-pop");
+    }
+  }
+
+  renderObjectivesModal(objectives, level, floorIndex = level.floorIndex) {
+    if (!this.objectivesList) return;
+    this.activeObjFloor = floorIndex;
+
+    const overall = objectives.getOverallStats(true);
+    const floorRunStats = objectives.getFloorStats(floorIndex, false);
+    const floorSavedStats = objectives.getFloorStats(floorIndex, true);
+    if (this.objectivesSummary) {
+      this.objectivesSummary.textContent =
+        `Active Floor: ${floorRunStats.done}/${floorRunStats.total} • Saved Overall: ${overall.done}/${overall.total} (Wing Record: ${floorSavedStats.done}/10)`;
+    }
+
+    if (this.objectivesTabs) {
+      this.objectivesTabs.innerHTML = "";
+      const summaries = level.getLevelSummaries();
+      for (const s of summaries) {
+        const stats = objectives.getFloorStats(s.index, true);
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "inv-tab" + (this.activeObjFloor === s.index ? " active" : "");
+        btn.innerHTML = `<span>L${s.index + 1}</span><span class="inv-tab-count">(${stats.done}/${stats.total})</span>`;
+        btn.addEventListener("click", () => {
+          this.renderObjectivesModal(objectives, level, s.index);
+        });
+        this.objectivesTabs.appendChild(btn);
+      }
+    }
+
+    const list = objectives.getForFloor(this.activeObjFloor);
+    this.objectivesList.innerHTML = "";
+
+    for (const obj of list) {
+      const card = document.createElement("div");
+      const isDone = obj.completed || obj.savedLocally;
+      card.className = "objective-card" + (isDone ? " completed" : "");
+      const badgeText = obj.completed
+        ? "Completed"
+        : obj.savedLocally
+          ? "Saved"
+          : `${obj.current}/${obj.target}`;
+
+      card.innerHTML = `
+        <div class="objective-card-head">
+          <h3 class="objective-card-title">${obj.title}</h3>
+          <span class="objective-card-badge">${badgeText}</span>
+        </div>
+        <p class="objective-card-desc">${obj.description}</p>
+        <div class="objective-card-meta">
+          <span class="objective-reward">Reward: ${obj.reward.label}</span>
+          <span class="objective-consequence">Effect: ${obj.consequence.label}</span>
+        </div>
+      `;
+      this.objectivesList.appendChild(card);
     }
   }
 

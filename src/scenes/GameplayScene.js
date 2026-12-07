@@ -2,6 +2,7 @@ import { LevelManager, TILE_SIZE } from "../levels.js";
 import { Player } from "../player.js";
 import { Ghost, GHOST_STATE } from "../ghost.js";
 import { InventorySystem, ITEM_CATALOG, TOTAL_ANCIENT_BOOKS } from "../inventory.js";
+import { ObjectiveSystem } from "../objectives.js";
 import { AtmosphereFX } from "../engine/AtmosphereFX.js";
 
 const PLAY_STATE = {
@@ -43,7 +44,9 @@ export class GameplayScene {
     this.enemies = [new Ghost("librarian")];
     this.ghost = this.enemies[0];
     this.inventory = new InventorySystem();
+    this.objectives = new ObjectiveSystem(this.saveManager.loadSavedObjectives());
     this.atmosphere = new AtmosphereFX();
+    this.openedSecretKeys = new Set();
 
     this.playState = PLAY_STATE.RUNNING;
     this.ghostDistance = 999;
@@ -69,6 +72,30 @@ export class GameplayScene {
     this.ghost = this.enemies[0] || null;
   }
 
+  _recordObjective(metric, value = 1, setMax = false) {
+    const completed = this.objectives.recordEvent(metric, value, {
+      setMax,
+      onComplete: (obj) => {
+        const rw = obj.reward || {};
+        if (rw.health) this.player.health = Math.min(100, this.player.health + rw.health);
+        if (rw.sanity) this.player.sanity = Math.min(100, this.player.sanity + rw.sanity);
+        if (rw.battery) this.player.rechargeBattery(rw.battery);
+        if (rw.stamina) this.player.stamina = Math.min(100, this.player.stamina + rw.stamina);
+        if (rw.itemId) {
+          this.inventory.addItem(rw.itemId, 1);
+          this.ui.triggerCollectionAnimation();
+        }
+        this.saveManager.saveCompletedObjectiveIds(Array.from(this.objectives.lifetimeIds));
+        this.ui.triggerObjectiveCompleteAnimation();
+        this.ui.toast(`Objective Complete: ${obj.title} (${rw.label || "Progress"})`);
+      }
+    });
+    if (completed.length > 0) {
+      this.saveProgress();
+    }
+    return completed;
+  }
+
   enter(params = {}) {
     this.playState = PLAY_STATE.RUNNING;
     this.ghostDistance = 999;
@@ -78,9 +105,11 @@ export class GameplayScene {
       const data = this.saveManager.load();
       if (data) {
         this.inventory.deserialize(data.inventory);
+        this.objectives.deserialize(data.objectives, this.saveManager.loadSavedObjectives());
         this.level.loadFloor(data.level?.floorIndex || 0, data.level);
         this.player.resetStats();
         this.player.deserialize(data.player);
+        this.openedSecretKeys = new Set(data.openedSecretKeys || []);
         this._configureEnemies();
         this.ui.toast("Loaded saved expedition.");
       } else {
@@ -107,6 +136,7 @@ export class GameplayScene {
     this.audio.stopAmbient();
     this.ui.setPauseVisible(false);
     this.ui.setInventoryVisible(false);
+    this.ui.setObjectivesVisible(false);
     this.ui.hideNote();
     if (this.puzzles.isOpen()) {
       this.puzzles.close();
@@ -115,6 +145,9 @@ export class GameplayScene {
 
   _startFresh(startFloor = 0) {
     this.inventory.clear();
+    this.objectives.clearRun();
+    this.objectives.lifetimeIds = new Set(this.saveManager.loadSavedObjectives());
+    this.openedSecretKeys.clear();
     this.player.resetStats();
     const maxUnlocked = this.saveManager.getUnlockedLevel();
     const safeStart = Math.max(0, Math.min(startFloor, maxUnlocked, this.level.getFloorCount() - 1));
@@ -124,6 +157,7 @@ export class GameplayScene {
 
   _loadFloor(index) {
     this.level.loadFloor(index);
+    this.openedSecretKeys.clear();
     this.renderer.invalidateStaticCache();
     this.atmosphere.configureWorld(this.level.getWorldWidth(), this.level.getWorldHeight());
     const spawn = this.level.tileToWorld(
@@ -147,8 +181,24 @@ export class GameplayScene {
     this.saveManager.save({
       player: this.player.serialize(),
       level: this.level.serialize(),
-      inventory: this.inventory.serialize()
+      inventory: this.inventory.serialize(),
+      objectives: this.objectives.serialize(),
+      openedSecretKeys: Array.from(this.openedSecretKeys)
     });
+  }
+
+  openObjectives(floorIndex = this.level.floorIndex) {
+    if (this.playState !== PLAY_STATE.RUNNING) return;
+    this.playState = PLAY_STATE.MODAL;
+    this.ui.renderObjectivesModal(this.objectives, this.level, floorIndex);
+    this.ui.setObjectivesVisible(true);
+  }
+
+  closeObjectives() {
+    if (this.playState !== PLAY_STATE.MODAL) return;
+    this.ui.setObjectivesVisible(false);
+    this.playState = PLAY_STATE.RUNNING;
+    this.controls.resetTransient();
   }
 
   togglePause(force = null) {
@@ -224,6 +274,7 @@ export class GameplayScene {
     if (this.playState !== PLAY_STATE.MODAL) return;
     this.inventory.clearRecentlyCollected();
     this.ui.setInventoryVisible(false);
+    this.ui.setObjectivesVisible(false);
     this.playState = PLAY_STATE.RUNNING;
     this.controls.resetTransient();
   }
@@ -240,6 +291,9 @@ export class GameplayScene {
       this.ui.toast(`${listeners[0].name} heard the ${label} and is investigating!`);
     } else if (listeners.length > 1) {
       this.ui.toast(`Multiple horrors heard the ${label} and converged!`);
+    }
+    if (listeners.length > 0 && label.includes("Brass Bell") && this.level.floorIndex === 1) {
+      this._recordObjective("l2_bell_lure", 1, true);
     }
     return listeners.length > 0;
   }
@@ -271,6 +325,9 @@ export class GameplayScene {
       this.player.sanity = Math.min(100, this.player.sanity + 22);
       this.audio.playPickup();
       this.ui.toast("Inhaled Lavender Salts (+22% SAN).");
+      if (this.level.floorIndex === 3) {
+        this._recordObjective("l4_used_salts", 1, true);
+      }
       this.saveProgress();
       return;
     }
@@ -284,6 +341,7 @@ export class GameplayScene {
         this.audio.playDoorUnlock();
         this.closeInventory();
         this.ui.toast(`Unlocked ${lockedDoor.label} with ${def.name}!`);
+        this._recordObjective(`unlocked_door_${this.level.floorIndex + 1}`, 1, true);
         this.saveProgress();
       } else if (lockedDoor) {
         const needed = ITEM_CATALOG[lockedDoor.keyId]?.name || "matching key";
@@ -309,6 +367,7 @@ export class GameplayScene {
         const bonus = def.sanityBonus || 18;
         this.player.sanity = Math.min(100, this.player.sanity + bonus);
         this.ui.toast(`Studied ${def.name} (+${bonus}% SAN).`);
+        this._recordObjective(`studied_${itemId}`, 1, true);
         this.saveProgress();
       }
       this._inspectInventoryItem(itemId);
@@ -469,6 +528,9 @@ export class GameplayScene {
       this.ui.toast("Something saw you slip inside!");
     } else {
       this.ui.toast(spot.kind === "locker" ? "Hidden inside the Locker." : "Hidden in the shadows.");
+      if (this.level.floorIndex === 0) {
+        this._recordObjective("l1_clean_hide", 1, true);
+      }
     }
   }
 
@@ -489,6 +551,7 @@ export class GameplayScene {
         this.renderer.invalidateStaticCache();
         this.audio.playDoorUnlock();
         this.ui.toast(`Unlocked ${label} with ${keyName}!`);
+        this._recordObjective(`unlocked_door_${this.level.floorIndex + 1}`, 1, true);
         this.saveProgress();
       } else {
         this.audio.playClick();
@@ -499,6 +562,9 @@ export class GameplayScene {
       const opened = this.level.toggleTileOpen(col, row);
       this.audio.playDoorCreak();
       this.ui.toast(opened ? "Door creaked open." : "Door shut — line of sight blocked.");
+      if (!opened && this.ghostDistance < 240 && this.level.floorIndex === 2) {
+        this._recordObjective("l3_tactical_door_shut", 1, true);
+      }
       this.emitNoise(x, y, 285, "door creaking", "214, 128, 86");
       this.saveProgress();
     } else if (interactable.type === "secret_passage") {
@@ -507,6 +573,17 @@ export class GameplayScene {
       this.audio.playPuzzleSuccess();
       this.camera.shake(2.4, 0.25);
       this.ui.toast(opened ? "A hidden passage grinds open!" : "The false bookcase slides shut.");
+      if (opened) {
+        const sKey = `${this.level.floorIndex}_${col}_${row}`;
+        if (!this.openedSecretKeys.has(sKey)) {
+          this.openedSecretKeys.add(sKey);
+          if (this.level.floorIndex === 0) {
+            this._recordObjective("l1_secret_opened", 1, true);
+          } else if (this.level.floorIndex === 1) {
+            this._recordObjective("l2_secrets_opened", 1, false);
+          }
+        }
+      }
       this.emitNoise(x, y, 340, "grinding bookcase", "210, 72, 82");
       this.saveProgress();
     } else if (interactable.type === "cupboard") {
@@ -531,6 +608,9 @@ export class GameplayScene {
         this.ui.toast("Found Lavender Salts inside (Added to Bag)!");
       }
       this.emitNoise(x, y, 210, "cupboard rattling", "186, 152, 112");
+      if (this.level.floorIndex === 0) {
+        this._recordObjective("l1_cupboards_searched", 1, false);
+      }
       this.saveProgress();
     } else if (interactable.type === "bookshelf") {
       const { col, row } = interactable.target;
@@ -577,6 +657,8 @@ export class GameplayScene {
       } else {
         this.ui.toast(`Collected ${item.name}`);
       }
+      this._recordObjective(`collected_${item.id}`, 1, true);
+      this._recordObjective(`l${this.level.floorIndex + 1}_clues_count`, progress.clues.collected, true);
       this.saveProgress();
     } else if (interactable.type === "note") {
       const note = interactable.target;
@@ -585,6 +667,7 @@ export class GameplayScene {
       this.audio.playPage();
       this.level.addPickupEffect({ x: note.x, y: note.y, label: `+ ${note.title}`, color: "#ebd8ad" });
       this.ui.triggerCollectionAnimation();
+      this._recordObjective(`collected_${note.id}`, 1, true);
       this.saveProgress();
       this.playState = PLAY_STATE.MODAL;
       this.ui.showNote(note.title, note.body, () => {
@@ -618,6 +701,7 @@ export class GameplayScene {
           if (reward.sanity) {
             this.player.sanity = Math.min(100, this.player.sanity + reward.sanity);
           }
+          this._recordObjective(`solved_${station.id}`, 1, true);
           this.saveProgress();
           this.ui.toast(station.successText || `${station.title} solved!`);
         },
@@ -631,6 +715,7 @@ export class GameplayScene {
     } else if (interactable.type === "exit") {
       const completedIdx = this.level.floorIndex;
       const prevDef = this.level.currentDef;
+      this._recordObjective(`cleared_floor_${completedIdx}`, 1, true);
       this.saveManager.markLevelCleared(completedIdx);
       this.saveManager.unlockNextLevel(completedIdx, this.level.getFloorCount() - 1);
 
@@ -679,7 +764,14 @@ export class GameplayScene {
     }
 
     this.level.updateSoundRipples(fixedDt);
-    this.player.update(fixedDt, this.controls, this.level, this.audio, this.ghostDistance);
+    this.player.update(
+      fixedDt,
+      this.controls,
+      this.level,
+      this.audio,
+      this.ghostDistance,
+      this.objectives.getModifiers()
+    );
     if (prevBat > 20 && this.player.battery <= 20) {
       this.ui.toast("Flashlight battery low (20%)!");
     }
@@ -692,6 +784,10 @@ export class GameplayScene {
         nearestDist = res.distance;
       }
 
+      if (res.flinching && enemy.type === "student" && this.level.floorIndex === 2) {
+        this._recordObjective("l3_student_flinched", 1, true);
+      }
+
       if (res.brokenDoor) {
         this.renderer.invalidateStaticCache();
         this.audio.playDoorCreak();
@@ -699,6 +795,9 @@ export class GameplayScene {
         const dp = this.level.tileToWorld(res.brokenDoor.col, res.brokenDoor.row);
         this.level.addSoundRipple(dp.x, dp.y, 130, "235, 96, 56");
         alertMessage = `${enemy.name} smashed through a wooden door!`;
+        if (this.level.floorIndex === 3) {
+          this._recordObjective("l4_keeper_broke_door", 1, true);
+        }
       }
 
       if (!alertMessage) {
@@ -751,6 +850,7 @@ export class GameplayScene {
         this.puzzles.close();
       } else if (this.playState === PLAY_STATE.MODAL) {
         this.closeInventory();
+        this.closeObjectives();
         this.ui.hideNote();
       } else {
         this.togglePause();
@@ -810,7 +910,8 @@ export class GameplayScene {
       this.inventory,
       this.ghostDistance,
       nearby ? nearby.label : null,
-      canHideNearby
+      canHideNearby,
+      this.objectives
     );
   }
 
