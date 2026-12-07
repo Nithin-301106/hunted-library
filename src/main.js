@@ -33,6 +33,7 @@ class HuntedLibraryApp {
 
     this.controls = new ControlsManager({
       joystickZone: document.getElementById("joystick-zone"),
+      joystickBase: document.getElementById("joystick-base"),
       joystickKnob: document.getElementById("joystick-knob"),
       btnFlashlight: document.getElementById("btn-touch-flashlight"),
       btnSprint: document.getElementById("btn-touch-sprint"),

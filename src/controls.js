@@ -1,9 +1,11 @@
 /**
  * Unified Android multi-touch virtual joystick + action buttons and desktop keyboard input.
+ * Supports simultaneous multi-touch (e.g. moving with left thumb while sprinting/interacting with right thumb).
  */
 export class ControlsManager {
-  constructor({ joystickZone, joystickKnob, btnFlashlight, btnSprint, btnInteract }) {
+  constructor({ joystickZone, joystickBase, joystickKnob, btnFlashlight, btnSprint, btnInteract }) {
     this.joystickZone = joystickZone;
+    this.joystickBase = joystickBase;
     this.joystickKnob = joystickKnob;
     this.btnFlashlight = btnFlashlight;
     this.btnSprint = btnSprint;
@@ -11,11 +13,18 @@ export class ControlsManager {
 
     this.keys = new Set();
     this.touchMove = { x: 0, y: 0 };
-    this.stickTouchId = null;
-    this.stickCenter = { x: 0, y: 0 };
-    this.maxRadius = 40;
 
+    // Multi-touch identifier tracking
+    this.stickTouchId = null;
+    this.stickMouseActive = false;
+    this.stickCenter = { x: 0, y: 0 };
+    this.maxRadius = 42;
+    this.deadzone = 0.14;
+
+    this.sprintTouchId = null;
+    this.sprintMouseActive = false;
     this.touchSprint = false;
+
     this.pendingFlashlight = false;
     this.pendingInteract = false;
     this.pendingInventory = false;
@@ -46,7 +55,7 @@ export class ControlsManager {
           e.preventDefault();
           return;
         }
-        const scrollablePanel = e.target.closest?.(".panel");
+        const scrollablePanel = e.target.closest?.(".panel, .gothic-menu-frame");
         if (!scrollablePanel) {
           e.preventDefault();
         }
@@ -59,7 +68,7 @@ export class ControlsManager {
       "touchend",
       (e) => {
         const now = performance.now();
-        if (now - lastTapTime < 280 && !e.target.closest?.("button")) {
+        if (now - lastTapTime < 280 && !e.target.closest?.("button, input")) {
           e.preventDefault();
         }
         lastTapTime = now;
@@ -107,12 +116,12 @@ export class ControlsManager {
     window.addEventListener("blur", () => {
       this.keys.clear();
       this._resetStick();
-      this.touchSprint = false;
-      this.btnSprint.classList.remove("active");
+      this._resetSprint();
     });
   }
 
   _bindTouchControls() {
+    // Bottom-left responsive virtual joystick (floating origin within zone + multi-touch ID tracking)
     this.joystickZone.addEventListener(
       "touchstart",
       (e) => {
@@ -120,13 +129,7 @@ export class ControlsManager {
         if (this.stickTouchId !== null) return;
         const touch = e.changedTouches[0];
         this.stickTouchId = touch.identifier;
-        const rect = this.joystickZone.getBoundingClientRect();
-        this.maxRadius = Math.max(28, Math.min(52, rect.width * 0.34));
-        this.stickCenter = {
-          x: rect.left + rect.width / 2,
-          y: rect.top + rect.height / 2
-        };
-        this._updateStick(touch.clientX, touch.clientY);
+        this._beginStickAt(touch.clientX, touch.clientY);
       },
       { passive: false }
     );
@@ -158,7 +161,29 @@ export class ControlsManager {
     this.joystickZone.addEventListener("touchend", endStick, { passive: false });
     this.joystickZone.addEventListener("touchcancel", endStick, { passive: false });
 
-    // Action Buttons
+    // Mouse drag fallback for desktop / Chrome DevTools touch simulation
+    this.joystickZone.addEventListener("mousedown", (e) => {
+      if (e.button !== 0) return;
+      this.stickMouseActive = true;
+      this._beginStickAt(e.clientX, e.clientY);
+    });
+    window.addEventListener("mousemove", (e) => {
+      if (this.stickMouseActive) {
+        this._updateStick(e.clientX, e.clientY);
+      }
+    });
+    window.addEventListener("mouseup", () => {
+      if (this.stickMouseActive) {
+        this.stickMouseActive = false;
+        this._resetStick();
+      }
+      if (this.sprintMouseActive) {
+        this.sprintMouseActive = false;
+        this._resetSprint();
+      }
+    });
+
+    // Multi-touch Action Buttons
     this._bindTapButton(this.btnFlashlight, () => {
       this.pendingFlashlight = true;
     });
@@ -167,53 +192,106 @@ export class ControlsManager {
       this.pendingInteract = true;
     });
 
+    // Sprint hold button with dedicated touch identifier
     this.btnSprint.addEventListener(
       "touchstart",
       (e) => {
         e.preventDefault();
+        if (this.sprintTouchId === null && e.changedTouches.length > 0) {
+          this.sprintTouchId = e.changedTouches[0].identifier;
+        }
         this.touchSprint = true;
         this.btnSprint.classList.add("active");
       },
       { passive: false }
     );
+
     const endSprint = (e) => {
       e.preventDefault();
-      this.touchSprint = false;
-      this.btnSprint.classList.remove("active");
+      if (this.sprintTouchId === null) {
+        this._resetSprint();
+        return;
+      }
+      for (const touch of e.changedTouches) {
+        if (touch.identifier === this.sprintTouchId) {
+          this._resetSprint();
+          break;
+        }
+      }
     };
     this.btnSprint.addEventListener("touchend", endSprint, { passive: false });
     this.btnSprint.addEventListener("touchcancel", endSprint, { passive: false });
-    this.btnSprint.addEventListener("mousedown", () => {
+
+    this.btnSprint.addEventListener("mousedown", (e) => {
+      if (e.button !== 0) return;
+      this.sprintMouseActive = true;
       this.touchSprint = true;
       this.btnSprint.classList.add("active");
-    });
-    window.addEventListener("mouseup", () => {
-      if (this.touchSprint) {
-        this.touchSprint = false;
-        this.btnSprint.classList.remove("active");
-      }
     });
   }
 
   _bindTapButton(btn, onTap) {
+    let activeTouchId = null;
+
     btn.addEventListener(
       "touchstart",
       (e) => {
         e.preventDefault();
-        btn.classList.add("active");
-        onTap();
+        if (activeTouchId === null && e.changedTouches.length > 0) {
+          activeTouchId = e.changedTouches[0].identifier;
+          btn.classList.add("active");
+          onTap();
+        }
       },
       { passive: false }
     );
+
     const release = (e) => {
       e.preventDefault();
-      btn.classList.remove("active");
+      if (activeTouchId === null) {
+        btn.classList.remove("active");
+        return;
+      }
+      for (const touch of e.changedTouches) {
+        if (touch.identifier === activeTouchId) {
+          activeTouchId = null;
+          btn.classList.remove("active");
+          break;
+        }
+      }
     };
     btn.addEventListener("touchend", release, { passive: false });
     btn.addEventListener("touchcancel", release, { passive: false });
     btn.addEventListener("click", (e) => {
       if (e.detail > 0) onTap();
     });
+  }
+
+  _beginStickAt(clientX, clientY) {
+    const rect = this.joystickZone.getBoundingClientRect();
+    const baseSize = this.joystickBase ? this.joystickBase.offsetWidth : rect.width * 0.72;
+    this.maxRadius = Math.max(28, Math.min(54, baseSize * 0.44));
+
+    // Anchor floating base near thumb touch point while keeping it inside the zone
+    const pad = baseSize / 2 + 4;
+    const minX = rect.left + pad;
+    const maxX = rect.right - pad;
+    const minY = rect.top + pad;
+    const maxY = rect.bottom - pad;
+
+    const clampedCx = maxX >= minX ? Math.max(minX, Math.min(clientX, maxX)) : rect.left + rect.width / 2;
+    const clampedCy = maxY >= minY ? Math.max(minY, Math.min(clientY, maxY)) : rect.top + rect.height / 2;
+
+    this.stickCenter = { x: clampedCx, y: clampedCy };
+
+    if (this.joystickBase) {
+      const offsetX = clampedCx - (rect.left + rect.width / 2);
+      const offsetY = clampedCy - (rect.top + rect.height / 2);
+      this.joystickBase.style.transform = `translate(${offsetX.toFixed(1)}px, ${offsetY.toFixed(1)}px)`;
+      this.joystickBase.classList.add("active");
+    }
+
+    this._updateStick(clientX, clientY);
   }
 
   _updateStick(clientX, clientY) {
@@ -228,12 +306,14 @@ export class ControlsManager {
     this.joystickKnob.style.transform = `translate(${knobX.toFixed(1)}px, ${knobY.toFixed(1)}px)`;
 
     const norm = clamped / this.maxRadius;
-    if (norm < 0.14) {
+    if (norm < this.deadzone) {
       this.touchMove.x = 0;
       this.touchMove.y = 0;
     } else {
-      this.touchMove.x = Math.cos(angle) * norm;
-      this.touchMove.y = Math.sin(angle) * norm;
+      // Smooth continuous analog ramp from deadzone edge (0) to outer edge (1)
+      const scaled = (norm - this.deadzone) / (1 - this.deadzone);
+      this.touchMove.x = Math.cos(angle) * scaled;
+      this.touchMove.y = Math.sin(angle) * scaled;
     }
   }
 
@@ -242,6 +322,16 @@ export class ControlsManager {
     this.touchMove.x = 0;
     this.touchMove.y = 0;
     this.joystickKnob.style.transform = "translate(0px, 0px)";
+    if (this.joystickBase) {
+      this.joystickBase.style.transform = "translate(0px, 0px)";
+      this.joystickBase.classList.remove("active");
+    }
+  }
+
+  _resetSprint() {
+    this.sprintTouchId = null;
+    this.touchSprint = false;
+    this.btnSprint.classList.remove("active");
   }
 
   getMovement() {
@@ -301,5 +391,7 @@ export class ControlsManager {
     this.pendingInventory = false;
     this.pendingPause = false;
     this.pendingMute = false;
+    this._resetStick();
+    this._resetSprint();
   }
 }

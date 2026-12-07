@@ -326,10 +326,10 @@ body {
 
 .joystick-zone {
   position: absolute;
-  left: max(14px, env(safe-area-inset-left));
-  bottom: max(14px, env(safe-area-inset-bottom));
-  width: clamp(112px, 28vh, 152px);
-  height: clamp(112px, 28vh, 152px);
+  left: max(12px, env(safe-area-inset-left));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  width: clamp(136px, 32vh, 184px);
+  height: clamp(136px, 32vh, 184px);
   pointer-events: auto;
   touch-action: none;
   display: flex;
@@ -338,25 +338,33 @@ body {
 }
 
 .joystick-base {
-  width: clamp(90px, 22vh, 120px);
-  height: clamp(90px, 22vh, 120px);
+  width: clamp(92px, 22vh, 122px);
+  height: clamp(92px, 22vh, 122px);
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.06);
-  border: 2px solid rgba(214, 168, 90, 0.38);
+  background: rgba(12, 10, 14, 0.42);
+  border: 2px solid rgba(154, 146, 138, 0.36);
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.55);
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.joystick-base.active {
+  background: rgba(46, 10, 16, 0.48);
+  border-color: rgba(186, 36, 52, 0.72);
 }
 
 .joystick-knob {
   width: clamp(38px, 10vh, 52px);
   height: clamp(38px, 10vh, 52px);
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, rgba(235, 198, 128, 0.85), rgba(145, 108, 52, 0.75));
-  border: 1px solid rgba(255, 235, 190, 0.6);
+  background: radial-gradient(circle at 35% 35%, rgba(196, 188, 180, 0.9), rgba(84, 78, 74, 0.85));
+  border: 2px solid rgba(186, 36, 52, 0.65);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.7);
   transform: translate(0px, 0px);
-  transition: transform 0.04s linear;
+  pointer-events: none;
 }
 
 .action-cluster {
@@ -374,9 +382,9 @@ body {
   width: clamp(52px, 13.5vh, 66px);
   height: clamp(52px, 13.5vh, 66px);
   border-radius: 50%;
-  border: 2px solid rgba(214, 168, 90, 0.45);
-  background: rgba(16, 14, 24, 0.74);
-  color: var(--text-main);
+  border: 2px solid rgba(154, 146, 138, 0.42);
+  background: rgba(12, 10, 14, 0.72);
+  color: #d8d3cd;
   font-size: clamp(0.64rem, 1.5vh, 0.76rem);
   font-weight: 700;
   letter-spacing: 0.05em;
@@ -390,15 +398,15 @@ body {
 .touch-btn.primary {
   width: clamp(62px, 16vh, 78px);
   height: clamp(62px, 16vh, 78px);
-  border-color: rgba(224, 185, 92, 0.78);
-  background: rgba(74, 52, 24, 0.8);
-  color: #ffe8b8;
+  border-color: rgba(186, 36, 52, 0.78);
+  background: rgba(78, 12, 20, 0.78);
+  color: #f2e9e4;
 }
 
 .touch-btn.active {
-  background: rgba(214, 168, 90, 0.36);
-  border-color: #ffe09c;
-  transform: scale(0.95);
+  background: rgba(146, 22, 36, 0.68);
+  border-color: #df4d5c;
+  transform: scale(0.94);
 }
 
 /* Modal Screens */
