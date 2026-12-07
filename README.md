@@ -19,10 +19,19 @@ hunted-library/
 ├── manifest.json
 ├── README.md
 ├── src/
-│   ├── main.js        # Game loop, dynamic lighting, collision & orchestration
+│   ├── main.js        # App bootstrapper wiring engine subsystems, UI, and scenes
+│   ├── engine/
+│   │   ├── GameLoop.js     # Clamped delta-time loop, fixed physics step, FPS monitor
+│   │   ├── Camera.js       # Smooth 2D follow camera, clamping, shake, frustum culling
+│   │   ├── Renderer.js     # HiDPI Canvas renderer, static tile cache, lighting mask
+│   │   ├── AssetLoader.js  # Async image/JSON/audio manifest loader with fallbacks
+│   │   └── SceneManager.js # Scene lifecycle registration and transitions
+│   ├── scenes/
+│   │   ├── TitleScene.js   # Atmospheric title/end-screen backdrop
+│   │   └── GameplayScene.js # Active floor, player, ghost AI, puzzles, and camera
 │   ├── player.js      # Player movement, stats (HP, sanity, stamina, battery), stealth
-│   ├── controls.js    # Android multi-touch joystick/buttons + keyboard input
-│   ├── levels.js      # Multi-floor tilemaps, walls, alcoves, sconces, collectibles
+│   ├── controls.js    # Android multi-touch joystick/buttons, zoom/scroll guards, keyboard
+│   ├── levels.js      # Multi-floor tilemaps, static/dynamic layers, raycasting, items
 │   ├── ghost.js       # Ghost FSM AI (patrol, investigate, chase, search) & LOS
 │   ├── ui.js          # HUD bars, modals, inventory, lore notes, touch state
 │   ├── audio.js       # Procedural Web Audio horror soundscape & SFX

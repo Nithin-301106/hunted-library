@@ -1,0 +1,357 @@
+import { LevelManager, TILE_SIZE } from "../levels.js";
+import { Player } from "../player.js";
+import { Ghost, GHOST_STATE } from "../ghost.js";
+import { InventorySystem } from "../inventory.js";
+
+const PLAY_STATE = {
+  RUNNING: "RUNNING",
+  PAUSED: "PAUSED",
+  MODAL: "MODAL"
+};
+
+/**
+ * Core Gameplay Scene coordinating delta-time movement, Ghost AI,
+ * Camera2D follow/shake, puzzles, saves, and layered Canvas rendering.
+ */
+export class GameplayScene {
+  constructor({
+    camera,
+    renderer,
+    assets,
+    controls,
+    audio,
+    ui,
+    puzzles,
+    saveManager,
+    onEndGame,
+    onQuitToTitle
+  }) {
+    this.camera = camera;
+    this.renderer = renderer;
+    this.assets = assets;
+    this.controls = controls;
+    this.audio = audio;
+    this.ui = ui;
+    this.puzzles = puzzles;
+    this.saveManager = saveManager;
+    this.onEndGame = onEndGame;
+    this.onQuitToTitle = onQuitToTitle;
+
+    this.level = new LevelManager();
+    this.player = new Player();
+    this.ghost = new Ghost();
+    this.inventory = new InventorySystem();
+
+    this.playState = PLAY_STATE.RUNNING;
+    this.ghostDistance = 999;
+    this.sceneTime = 0;
+  }
+
+  enter(params = {}) {
+    this.playState = PLAY_STATE.RUNNING;
+    this.ghostDistance = 999;
+    this.sceneTime = 0;
+
+    if (params.continueSave) {
+      const data = this.saveManager.load();
+      if (data) {
+        this.inventory.deserialize(data.inventory);
+        this.level.loadFloor(data.level?.floorIndex || 0, data.level);
+        this.player.resetStats();
+        this.player.deserialize(data.player);
+        this.ghost.configure(this.level);
+        this.ui.toast("Loaded saved expedition.");
+      } else {
+        this._startFresh();
+      }
+    } else {
+      this._startFresh();
+    }
+
+    this.renderer.invalidateStaticCache();
+    this.camera.snapTo(
+      this.player.x,
+      this.player.y,
+      this.level.getWorldWidth(),
+      this.level.getWorldHeight()
+    );
+    this.controls.resetTransient();
+    this.ui.showHUD();
+    this.audio.startAmbient();
+  }
+
+  exit() {
+    this.audio.stopAmbient();
+    this.ui.setPauseVisible(false);
+    this.ui.setInventoryVisible(false);
+    this.ui.hideNote();
+    if (this.puzzles.isOpen()) {
+      this.puzzles.close();
+    }
+  }
+
+  _startFresh() {
+    this.inventory.clear();
+    this.player.resetStats();
+    this._loadFloor(0);
+    this.ui.toast("Find the 3 Torn Pages to crack the Archive Lock.");
+  }
+
+  _loadFloor(index) {
+    this.level.loadFloor(index);
+    this.renderer.invalidateStaticCache();
+    const spawn = this.level.tileToWorld(
+      this.level.currentDef.playerSpawn.col,
+      this.level.currentDef.playerSpawn.row
+    );
+    this.player.setPosition(spawn.x, spawn.y);
+    this.player.angle = 0;
+    this.ghost.configure(this.level);
+    this.camera.snapTo(
+      this.player.x,
+      this.player.y,
+      this.level.getWorldWidth(),
+      this.level.getWorldHeight()
+    );
+    this.saveProgress();
+  }
+
+  saveProgress() {
+    this.saveManager.save({
+      player: this.player.serialize(),
+      level: this.level.serialize(),
+      inventory: this.inventory.serialize()
+    });
+  }
+
+  togglePause(force = null) {
+    if (this.playState === PLAY_STATE.MODAL) return;
+    const nextPaused = force !== null ? force : this.playState === PLAY_STATE.RUNNING;
+    this.playState = nextPaused ? PLAY_STATE.PAUSED : PLAY_STATE.RUNNING;
+    this.ui.setPauseVisible(nextPaused);
+    this.controls.resetTransient();
+  }
+
+  openInventory() {
+    if (this.playState !== PLAY_STATE.RUNNING) return;
+    this.playState = PLAY_STATE.MODAL;
+    this.ui.renderInventory(this.inventory, (itemId) => this._useInventoryItem(itemId));
+    this.ui.setInventoryVisible(true);
+  }
+
+  closeInventory() {
+    if (this.playState !== PLAY_STATE.MODAL) return;
+    this.ui.setInventoryVisible(false);
+    this.playState = PLAY_STATE.RUNNING;
+    this.controls.resetTransient();
+  }
+
+  _useInventoryItem(itemId) {
+    if (itemId === "battery_cell" && this.inventory.hasItem("battery_cell")) {
+      if (this.player.battery >= 99) {
+        this.ui.toast("Flashlight battery is already full.");
+        return;
+      }
+      this.inventory.removeItem("battery_cell", 1);
+      this.player.rechargeBattery(45);
+      this.audio.playPickup();
+      this.ui.toast("Replaced battery cell (+45% BAT).");
+    }
+  }
+
+  _findNearbyInteractable() {
+    const interactDist = 42;
+
+    for (const item of this.level.items) {
+      if (!item.collected && Math.hypot(item.x - this.player.x, item.y - this.player.y) <= interactDist) {
+        return { type: "item", target: item, label: `Pick up ${item.name}` };
+      }
+    }
+
+    for (const note of this.level.notes) {
+      if (Math.hypot(note.x - this.player.x, note.y - this.player.y) <= interactDist) {
+        return { type: "note", target: note, label: `Read ${note.title}` };
+      }
+    }
+
+    const doorPos = this.level.getDoorWorldPos();
+    if (Math.hypot(doorPos.x - this.player.x, doorPos.y - this.player.y) <= TILE_SIZE * 1.2) {
+      if (!this.level.doorUnlocked) {
+        return { type: "puzzle", label: `Unlock ${this.level.currentDef.door.label}` };
+      }
+      return { type: "exit", label: `Enter ${this.level.floorIndex === 0 ? "Floor 2" : "Courtyard"}` };
+    }
+
+    if (this.level.isInsideAlcove(this.player.x, this.player.y) && this.player.flashlightOn) {
+      return { type: "alcove", label: "Turn off Flashlight (F / LIGHT) to hide" };
+    }
+
+    return null;
+  }
+
+  _handleInteract(interactable) {
+    if (!interactable) return;
+
+    if (interactable.type === "item") {
+      const item = interactable.target;
+      item.collected = true;
+      this.inventory.addItem(item.id, 1);
+      this.audio.playPickup();
+      this.ui.toast(`Collected ${item.name}`);
+      this.saveProgress();
+    } else if (interactable.type === "note") {
+      const note = interactable.target;
+      note.read = true;
+      this.audio.playPage();
+      this.playState = PLAY_STATE.MODAL;
+      this.ui.showNote(note.title, note.body, () => {
+        this.playState = PLAY_STATE.RUNNING;
+        this.controls.resetTransient();
+      });
+    } else if (interactable.type === "puzzle") {
+      this.playState = PLAY_STATE.MODAL;
+      this.puzzles.open(
+        this.level.currentDef.puzzle,
+        () => {
+          this.level.unlockDoor();
+          this.renderer.invalidateStaticCache();
+          this.audio.playDoorUnlock();
+          this.playState = PLAY_STATE.RUNNING;
+          this.controls.resetTransient();
+          this.saveProgress();
+          this.ui.toast(`${this.level.currentDef.door.label} unlocked!`);
+        },
+        () => {
+          this.playState = PLAY_STATE.RUNNING;
+          this.controls.resetTransient();
+        }
+      );
+    } else if (interactable.type === "exit") {
+      if (this.level.floorIndex + 1 < this.level.getFloorCount()) {
+        this.audio.playDoorUnlock();
+        this._loadFloor(this.level.floorIndex + 1);
+        this.ui.toast("Descended to Floor 2 — Forbidden Archives.");
+      } else {
+        this.audio.playVictory();
+        this.saveManager.clear();
+        this.onEndGame(
+          true,
+          "You shattered the Forbidden Seal and stepped out into the cold midnight air. The Pale Librarian remains locked behind the iron gate."
+        );
+      }
+    } else if (interactable.type === "alcove") {
+      this.player.flashlightOn = false;
+      this.audio.playClick();
+    }
+  }
+
+  fixedUpdate(fixedDt) {
+    if (this.playState !== PLAY_STATE.RUNNING) return;
+    this.sceneTime += fixedDt;
+
+    this.player.update(fixedDt, this.controls, this.level, this.audio, this.ghostDistance);
+    const ghostResult = this.ghost.update(fixedDt, this.player, this.level, this.audio);
+    this.ghostDistance = ghostResult.distance;
+
+    if (ghostResult.stateChanged === GHOST_STATE.CHASE) {
+      this.camera.shake(4.5, 0.25);
+      this.ui.toast("She sees you! Break sight or hide in an alcove!");
+    }
+
+    if (ghostResult.caughtPlayer) {
+      const hit = this.player.takeDamage(35);
+      if (hit) {
+        this.audio.playHurt();
+        this.camera.shake(10, 0.35);
+        if (this.player.health <= 0) {
+          this.onEndGame(
+            false,
+            "The Pale Librarian silenced your footsteps among the endless shelves."
+          );
+          return;
+        }
+      }
+    }
+  }
+
+  update(dt, timestamp) {
+    if (this.controls.consumePause()) {
+      if (this.puzzles.isOpen()) {
+        this.puzzles.close();
+      } else if (this.playState === PLAY_STATE.MODAL) {
+        this.closeInventory();
+        this.ui.hideNote();
+      } else {
+        this.togglePause();
+      }
+      return;
+    }
+
+    if (this.controls.consumeInventory()) {
+      if (this.playState === PLAY_STATE.RUNNING) {
+        this.openInventory();
+      } else if (this.playState === PLAY_STATE.MODAL && !this.puzzles.isOpen()) {
+        this.closeInventory();
+      }
+      return;
+    }
+
+    if (this.playState !== PLAY_STATE.RUNNING) return;
+
+    if (!this.player.isHiding && this.ghostDistance < 240) {
+      const intensity = Math.max(0, 1 - this.ghostDistance / 240);
+      this.audio.updateHeartbeat(intensity, timestamp);
+    }
+
+    const nearby = this._findNearbyInteractable();
+    if (this.controls.consumeInteract() && nearby) {
+      this._handleInteract(nearby);
+    }
+
+    this.camera.follow(
+      this.player.x,
+      this.player.y,
+      dt,
+      this.level.getWorldWidth(),
+      this.level.getWorldHeight(),
+      10
+    );
+
+    this.ui.updateHUD(
+      this.player,
+      this.level,
+      this.inventory,
+      this.ghostDistance,
+      nearby ? nearby.label : null
+    );
+  }
+
+  onResize() {
+    this.camera.clampToBounds(this.level.getWorldWidth(), this.level.getWorldHeight());
+  }
+
+  render(renderer) {
+    renderer.clear("#050408");
+    renderer.beginWorld(this.camera);
+
+    renderer.drawCachedStaticLevel(this.level);
+    this.level.renderDynamic(renderer.ctx, this.sceneTime, this.camera);
+
+    const playerSprite = this.assets.getImage("player");
+    this.player.render(renderer.ctx, this.sceneTime, playerSprite);
+
+    const ghostVisible =
+      this.ghostDistance < 120 ||
+      this.level.hasLineOfSight(this.player.x, this.player.y, this.ghost.x, this.ghost.y);
+    const ghostSprite = this.assets.getImage("ghost");
+    this.ghost.render(renderer.ctx, this.sceneTime, ghostVisible, ghostSprite);
+
+    renderer.endWorld();
+    renderer.renderLighting({
+      camera: this.camera,
+      player: this.player,
+      level: this.level,
+      elapsed: this.sceneTime
+    });
+  }
+}

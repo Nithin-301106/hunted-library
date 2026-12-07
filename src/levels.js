@@ -307,7 +307,7 @@ export class LevelManager {
     };
   }
 
-  render(ctx, time) {
+  renderStatic(ctx) {
     for (let r = 0; r < this.rows; r++) {
       for (let c = 0; c < this.cols; c++) {
         const ch = this.grid[r][c];
@@ -322,13 +322,11 @@ export class LevelManager {
         ctx.strokeRect(x + 0.5, y + 0.5, TILE_SIZE - 1, TILE_SIZE - 1);
 
         if (ch === "C") {
-          // Ornate crimson runner carpet
           ctx.fillStyle = "#481c22";
           ctx.fillRect(x + 4, y + 4, TILE_SIZE - 8, TILE_SIZE - 8);
           ctx.strokeStyle = "rgba(214, 168, 90, 0.28)";
           ctx.strokeRect(x + 6, y + 6, TILE_SIZE - 12, TILE_SIZE - 12);
         } else if (ch === "H") {
-          // Shadowed Hiding Alcove
           ctx.fillStyle = "#141a29";
           ctx.fillRect(x + 2, y + 2, TILE_SIZE - 4, TILE_SIZE - 4);
           ctx.strokeStyle = "rgba(110, 155, 225, 0.55)";
@@ -337,25 +335,12 @@ export class LevelManager {
           ctx.fillStyle = "rgba(155, 195, 255, 0.35)";
           ctx.fillRect(x + 8, y + 8, 8, TILE_SIZE - 16);
           ctx.fillRect(x + TILE_SIZE - 16, y + 8, 8, TILE_SIZE - 16);
-        } else if (ch === "L") {
-          // Warm flickering sconce tile
-          const pulse = 0.7 + Math.sin(time * 7 + c * 2) * 0.15;
-          ctx.fillStyle = `rgba(235, 165, 65, ${0.35 * pulse})`;
-          ctx.beginPath();
-          ctx.arc(x + TILE_SIZE / 2, y + TILE_SIZE / 2, 12, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = "#f4be5e";
-          ctx.beginPath();
-          ctx.arc(x + TILE_SIZE / 2, y + TILE_SIZE / 2, 4, 0, Math.PI * 2);
-          ctx.fill();
         } else if (ch === "#") {
-          // Stone library wall
           ctx.fillStyle = "#16141d";
           ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
           ctx.fillStyle = "#24202e";
           ctx.fillRect(x + 2, y + 2, TILE_SIZE - 4, TILE_SIZE - 8);
         } else if (ch === "B") {
-          // Mahogany bookshelf with colorful book spines
           ctx.fillStyle = "#3b2316";
           ctx.fillRect(x + 1, y + 1, TILE_SIZE - 2, TILE_SIZE - 2);
           ctx.fillStyle = "#523220";
@@ -366,7 +351,6 @@ export class LevelManager {
             ctx.fillRect(x + 7 + i * 9, y + 7, 7, TILE_SIZE - 16);
           }
         } else if (ch === "D") {
-          // Archive / Exit Door
           ctx.fillStyle = this.doorUnlocked ? "#224735" : "#4b261b";
           ctx.fillRect(x + 2, y + 2, TILE_SIZE - 4, TILE_SIZE - 4);
           ctx.strokeStyle = this.doorUnlocked ? "#7ee0a8" : "#d6a85a";
@@ -379,10 +363,27 @@ export class LevelManager {
         }
       }
     }
+  }
 
-    // Render Collectible Items
+  renderDynamic(ctx, time, camera = null) {
+    // Flickering sconce flames
+    for (const s of this.sconces) {
+      if (camera && !camera.isRectVisible(s.x - 16, s.y - 16, 32, 32, 16)) continue;
+      const pulse = 0.7 + Math.sin(time * 7 + s.x) * 0.15;
+      ctx.fillStyle = `rgba(235, 165, 65, ${0.35 * pulse})`;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#f4be5e";
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Collectible Items
     for (const item of this.items) {
       if (item.collected) continue;
+      if (camera && !camera.isRectVisible(item.x - 14, item.y - 14, 28, 28, 16)) continue;
       const bob = Math.sin(time * 4 + item.col) * 2.5;
       ctx.save();
       ctx.translate(item.x, item.y + bob);
@@ -399,7 +400,6 @@ export class LevelManager {
         ctx.lineWidth = 1.5;
         ctx.strokeRect(-5, -7, 10, 14);
       } else {
-        // Torn Page
         ctx.fillStyle = "#ead9b7";
         ctx.fillRect(-7, -9, 14, 18);
         ctx.fillStyle = "#7a5e42";
@@ -410,8 +410,9 @@ export class LevelManager {
       ctx.restore();
     }
 
-    // Render Lore Notes
+    // Lore Notes
     for (const note of this.notes) {
+      if (camera && !camera.isRectVisible(note.x - 12, note.y - 12, 24, 24, 16)) continue;
       ctx.save();
       ctx.translate(note.x, note.y);
       ctx.fillStyle = note.read ? "rgba(218, 200, 165, 0.55)" : "#f2e1bc";
@@ -421,5 +422,10 @@ export class LevelManager {
       ctx.strokeRect(-7, -6, 14, 12);
       ctx.restore();
     }
+  }
+
+  render(ctx, time) {
+    this.renderStatic(ctx);
+    this.renderDynamic(ctx, time);
   }
 }

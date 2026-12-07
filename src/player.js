@@ -125,7 +125,7 @@ export class Player {
     }
   }
 
-  render(ctx, time) {
+  render(ctx, time, spriteImg = null) {
     ctx.save();
     ctx.translate(this.x, this.y);
     ctx.rotate(this.angle);
@@ -134,6 +134,12 @@ export class Player {
       ctx.globalAlpha = 0.45;
     } else if (this.isHiding) {
       ctx.globalAlpha = 0.52;
+    }
+
+    if (spriteImg) {
+      ctx.drawImage(spriteImg, -18, -18, 36, 36);
+      ctx.restore();
+      return;
     }
 
     // Coat / shoulders

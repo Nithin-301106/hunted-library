@@ -155,7 +155,7 @@ export class Ghost {
     }
   }
 
-  render(ctx, time, visible) {
+  render(ctx, time, visible, spriteImg = null) {
     if (!visible) return;
     const hover = Math.sin(time * 3.5) * 3;
     const chasing = this.state === GHOST_STATE.CHASE;
@@ -171,6 +171,12 @@ export class Ghost {
     ctx.beginPath();
     ctx.arc(0, 0, 34, 0, Math.PI * 2);
     ctx.fill();
+
+    if (spriteImg) {
+      ctx.drawImage(spriteImg, -18, -18, 36, 36);
+      ctx.restore();
+      return;
+    }
 
     // Spectral cloak
     ctx.fillStyle = chasing ? "rgba(210, 175, 185, 0.88)" : "rgba(198, 214, 232, 0.72)";
