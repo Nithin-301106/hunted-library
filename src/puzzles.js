@@ -404,7 +404,12 @@ export class PuzzleSystem {
     const cipherText = config.cipherText || "X P E U D";
     const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
     const targetWord = (config.solution || "UMBRA").toUpperCase();
-    const indices = targetWord.split("").map(() => 0);
+    const cipherLetters = cipherText.replace(/\s+/g, "").toUpperCase().split("");
+    const indices = targetWord.split("").map((_, idx) => {
+      const ch = cipherLetters[idx] || "A";
+      const found = alphabet.indexOf(ch);
+      return found >= 0 ? found : 0;
+    });
 
     const cipherBanner = document.createElement("div");
     cipherBanner.className = "diary-cipher-box";

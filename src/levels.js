@@ -328,10 +328,10 @@ const FLOOR_DEFS = [
         row: 5,
         type: "hidden_symbols",
         title: "Nocturnal UV Mural",
-        description: "Wipe away the dust to reveal hidden sigils, then select ONLY Moon, Triad, and Broken Seal.",
+        description: "Wipe the dust from every plate, then attune only the three nocturnal sigils: Waning Horn, Threefold Pyramid, and Fractured Diamond.",
         tiles: [
           { id: "sym_sun", glyph: "☉", label: "Daystar" },
-          { id: "sym_moon", glyph: "☽", label: "Crescent Moon" },
+          { id: "sym_moon", glyph: "☽", label: "Crescent" },
           { id: "sym_ankh", glyph: "☥", label: "Gilded Key" },
           { id: "sym_triad", glyph: "△", label: "Triad" },
           { id: "sym_star", glyph: "✧", label: "Choir Star" },
@@ -339,8 +339,8 @@ const FLOOR_DEFS = [
         ],
         solution: ["sym_moon", "sym_triad", "sym_seal"],
         hints: [
-          "Tap every dusty stone plate once to uncover its glowing UV sigil.",
-          "Select only Crescent Moon (☽), Triad (△), and Broken Seal (◈)."
+          "Tap each dusty plate once to reveal the UV symbol underneath, then match the three riddle shapes.",
+          "Waning Horn = Crescent (☽), Threefold Pyramid = Triad (△), Fractured Diamond = Broken Seal (◈)."
         ],
         reward: { itemId: "lavender_salts", itemName: "Lavender Salts", sanity: 20 },
         successText: "Ancient wards hum softly, restoring clarity and revealing Lavender Salts!"
