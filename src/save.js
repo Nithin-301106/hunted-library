@@ -1,4 +1,5 @@
 const SAVE_KEY = "hunted_library_save_v1";
+const CHECKPOINT_KEY = "hunted_library_checkpoint_v1";
 const SETTINGS_KEY = "hunted_library_settings_v1";
 const PROGRESS_KEY = "hunted_library_progress_v1";
 const OBJECTIVES_KEY = "hunted_library_objectives_v1";
@@ -14,12 +15,21 @@ const DEFAULT_SETTINGS = {
 };
 
 /**
- * Handles saving and loading game progress and user settings in localStorage.
+ * Handles saving and loading game progress, checkpoints, unlocked levels,
+ * completed puzzles, completed objectives, and user settings in localStorage.
  */
 export class SaveManager {
   hasSave() {
     try {
       return Boolean(window.localStorage.getItem(SAVE_KEY));
+    } catch {
+      return false;
+    }
+  }
+
+  hasCheckpoint() {
+    try {
+      return Boolean(window.localStorage.getItem(CHECKPOINT_KEY));
     } catch {
       return false;
     }
@@ -51,9 +61,56 @@ export class SaveManager {
     }
   }
 
+  saveCheckpoint(state) {
+    try {
+      const payload = {
+        version: 1,
+        savedAt: Date.now(),
+        ...state
+      };
+      window.localStorage.setItem(CHECKPOINT_KEY, JSON.stringify(payload));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  loadCheckpoint() {
+    try {
+      const raw = window.localStorage.getItem(CHECKPOINT_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || parsed.version !== 1) return null;
+      return parsed;
+    } catch {
+      return null;
+    }
+  }
+
+  getSaveSummary() {
+    const data = this.load() || this.loadCheckpoint();
+    if (!data) return null;
+    const invEntries = Array.isArray(data.inventory?.entries)
+      ? data.inventory.entries
+      : Array.isArray(data.inventory)
+        ? data.inventory
+        : [];
+    const itemCount = invEntries.reduce((sum, e) => sum + (Number(e[1]) || 0), 0);
+    const puzzleCount = (data.level?.solvedPuzzleIds?.length || 0) + (data.level?.doorUnlocked ? 1 : 0);
+    return {
+      floorIndex: data.level?.floorIndex || 0,
+      floorName: data.floorName || `Level ${(data.level?.floorIndex || 0) + 1}`,
+      itemCount,
+      puzzleCount,
+      hasCheckpoint: this.hasCheckpoint(),
+      savedAt: data.savedAt || Date.now()
+    };
+  }
+
   clear() {
     try {
       window.localStorage.removeItem(SAVE_KEY);
+      window.localStorage.removeItem(CHECKPOINT_KEY);
     } catch {
       // Ignore storage restrictions
     }
@@ -84,14 +141,15 @@ export class SaveManager {
   _loadProgress() {
     try {
       const raw = window.localStorage.getItem(PROGRESS_KEY);
-      if (!raw) return { unlockedLevel: 0, clearedLevels: [] };
+      if (!raw) return { unlockedLevel: 0, clearedLevels: [], completedPuzzles: [] };
       const parsed = JSON.parse(raw);
       return {
         unlockedLevel: Math.max(0, Number(parsed?.unlockedLevel) || 0),
-        clearedLevels: Array.isArray(parsed?.clearedLevels) ? parsed.clearedLevels : []
+        clearedLevels: Array.isArray(parsed?.clearedLevels) ? parsed.clearedLevels : [],
+        completedPuzzles: Array.isArray(parsed?.completedPuzzles) ? parsed.completedPuzzles : []
       };
     } catch {
-      return { unlockedLevel: 0, clearedLevels: [] };
+      return { unlockedLevel: 0, clearedLevels: [], completedPuzzles: [] };
     }
   }
 
@@ -112,10 +170,23 @@ export class SaveManager {
     return this._loadProgress().clearedLevels;
   }
 
+  getCompletedPuzzles() {
+    return this._loadProgress().completedPuzzles;
+  }
+
   markLevelCleared(floorIndex) {
     const p = this._loadProgress();
     if (!p.clearedLevels.includes(floorIndex)) {
       p.clearedLevels.push(floorIndex);
+    }
+    this._saveProgress(p);
+  }
+
+  markPuzzleCompleted(puzzleId) {
+    if (!puzzleId) return;
+    const p = this._loadProgress();
+    if (!p.completedPuzzles.includes(puzzleId)) {
+      p.completedPuzzles.push(puzzleId);
     }
     this._saveProgress(p);
   }

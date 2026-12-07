@@ -66,6 +66,7 @@ class HuntedLibraryApp {
       puzzles: this.puzzles,
       saveManager: this.saveManager,
       onEndGame: (victory, message) => {
+        this._lastEndVictory = Boolean(victory);
         this.scenes.switchTo("title", { mode: "end", victory, message });
       },
       onQuitToTitle: () => {
@@ -117,6 +118,17 @@ class HuntedLibraryApp {
     };
     window.addEventListener("pointerdown", firstGestureUnlock, { once: true });
     window.addEventListener("keydown", firstGestureUnlock, { once: true });
+
+    const persistOnExit = () => {
+      if (this.scenes.currentName === "gameplay") {
+        this.gameplayScene.saveProgress();
+      }
+    };
+    window.addEventListener("beforeunload", persistOnExit);
+    window.addEventListener("pagehide", persistOnExit);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") persistOnExit();
+    });
 
     this._handleResize();
     this.scenes.switchTo("title");
@@ -246,7 +258,7 @@ class HuntedLibraryApp {
     document.getElementById("btn-continue-game").addEventListener("click", () => {
       this.audio.unlock();
       this.audio.playClick();
-      if (!this.saveManager.hasSave()) {
+      if (!this.saveManager.hasSave() && !this.saveManager.hasCheckpoint()) {
         this.ui.setMenuStatus("No cursed expedition saved yet. Choose Start Game.");
         return;
       }
@@ -427,6 +439,14 @@ class HuntedLibraryApp {
       this.gameplayScene.saveProgress();
       this.ui.toast("Progress saved.");
     });
+    document.getElementById("btn-load-checkpoint").addEventListener("click", () => {
+      if (!this.saveManager.hasCheckpoint()) {
+        this.ui.toast("No checkpoint saved yet.");
+        return;
+      }
+      this.gameplayScene.togglePause(false);
+      this.scenes.switchTo("gameplay", { loadCheckpoint: true });
+    });
     document.getElementById("btn-restart").addEventListener("click", () => {
       this.scenes.switchTo("gameplay", { continueSave: false });
     });
@@ -441,7 +461,11 @@ class HuntedLibraryApp {
     document.getElementById("btn-note-confirm").addEventListener("click", () => this.ui.hideNote());
 
     document.getElementById("btn-end-retry").addEventListener("click", () => {
-      this.scenes.switchTo("gameplay", { continueSave: false });
+      if (!this._lastEndVictory && this.saveManager.hasCheckpoint()) {
+        this.scenes.switchTo("gameplay", { loadCheckpoint: true });
+      } else {
+        this.scenes.switchTo("gameplay", { continueSave: false, startFloorIndex: 0 });
+      }
     });
     document.getElementById("btn-end-title").addEventListener("click", () => {
       this.scenes.switchTo("title");

@@ -583,10 +583,15 @@ export class UIManager {
     }
   }
 
-  showEndScreen(victory, message) {
+  showEndScreen(victory, message, hasCheckpoint = false) {
     this.hud.classList.add("hidden");
+    this.clearCanvasDistortion();
     this.endTitle.textContent = victory ? "You Escaped the Library" : "Claimed by the Stacks";
     this.endMessage.textContent = message;
+    const retryBtn = document.getElementById("btn-end-retry");
+    if (retryBtn) {
+      retryBtn.textContent = victory ? "Play Again" : hasCheckpoint ? "Retry Checkpoint" : "Try Again";
+    }
     this.screenEnd.classList.remove("hidden");
   }
 

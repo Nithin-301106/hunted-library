@@ -55,6 +55,7 @@ export class GameplayScene {
     this.sceneTime = 0;
     this.lightMultiplier = 1;
     this.lastSanityToastTime = -30;
+    this.autoSaveTimer = 0;
   }
 
   _configureEnemies() {
@@ -104,8 +105,28 @@ export class GameplayScene {
     this.ghostDistance = 999;
     this.sceneTime = 0;
 
-    if (params.continueSave) {
-      const data = this.saveManager.load();
+    if (params.loadCheckpoint) {
+      const cp = this.saveManager.loadCheckpoint();
+      if (cp) {
+        this.inventory.deserialize(cp.inventory);
+        this.objectives.deserialize(cp.objectives, this.saveManager.loadSavedObjectives());
+        this.level.loadFloor(cp.level?.floorIndex || 0, cp.level);
+        this.player.resetStats();
+        this.player.deserialize(cp.player);
+        this.player.health = Math.max(85, this.player.health);
+        this.player.sanity = Math.max(60, this.player.sanity);
+        this.player.battery = Math.max(55, this.player.battery);
+        this.player.isHiding = false;
+        this.player.hidingSpot = null;
+        this.openedSecretKeys = new Set(cp.openedSecretKeys || []);
+        this._configureEnemies();
+        this.saveProgress();
+        this.ui.toast(`Restored Checkpoint: ${cp.checkpointLabel || this.level.currentDef.name}`);
+      } else {
+        this._startFresh(params.startFloorIndex || 0);
+      }
+    } else if (params.continueSave) {
+      const data = this.saveManager.load() || this.saveManager.loadCheckpoint();
       if (data) {
         this.inventory.deserialize(data.inventory);
         this.objectives.deserialize(data.objectives, this.saveManager.loadSavedObjectives());
@@ -121,6 +142,7 @@ export class GameplayScene {
     } else {
       this._startFresh(params.startFloorIndex || 0);
     }
+    this.autoSaveTimer = 0;
 
     this.renderer.invalidateStaticCache();
     this.atmosphere.configureWorld(this.level.getWorldWidth(), this.level.getWorldHeight());
@@ -181,17 +203,29 @@ export class GameplayScene {
       this.level.getWorldWidth(),
       this.level.getWorldHeight()
     );
-    this.saveProgress();
+    this.saveCheckpoint(`Entered ${this.level.currentDef.name}`);
   }
 
-  saveProgress() {
-    this.saveManager.save({
+  _buildSaveSnapshot(checkpointLabel = null) {
+    return {
+      floorName: this.level.currentDef?.name || `Level ${this.level.floorIndex + 1}`,
+      checkpointLabel: checkpointLabel || this.level.currentDef?.name || "",
       player: this.player.serialize(),
       level: this.level.serialize(),
       inventory: this.inventory.serialize(),
       objectives: this.objectives.serialize(),
       openedSecretKeys: Array.from(this.openedSecretKeys)
-    });
+    };
+  }
+
+  saveProgress() {
+    this.saveManager.save(this._buildSaveSnapshot());
+  }
+
+  saveCheckpoint(label = null) {
+    const snap = this._buildSaveSnapshot(label);
+    this.saveManager.save(snap);
+    this.saveManager.saveCheckpoint(snap);
   }
 
   openObjectives(floorIndex = this.level.floorIndex) {
@@ -211,6 +245,9 @@ export class GameplayScene {
   togglePause(force = null) {
     if (this.playState === PLAY_STATE.MODAL) return;
     const nextPaused = force !== null ? force : this.playState === PLAY_STATE.RUNNING;
+    if (nextPaused) {
+      this.saveProgress();
+    }
     this.playState = nextPaused ? PLAY_STATE.PAUSED : PLAY_STATE.RUNNING;
     this.ui.setPauseVisible(nextPaused);
     this.controls.resetTransient();
@@ -264,12 +301,13 @@ export class GameplayScene {
       this.level.currentDef.puzzle,
       () => {
         this.level.unlockDoor();
+        this.saveManager.markPuzzleCompleted(this.level.currentDef.puzzle.id);
         this.renderer.invalidateStaticCache();
         this.audio.playDoorUnlock();
         this.playState = PLAY_STATE.RUNNING;
         this.controls.resetTransient();
-        this.saveProgress();
-        this.ui.toast(`${this.level.currentDef.door.label} unlocked!`);
+        this.saveCheckpoint(`Unlocked ${this.level.currentDef.door.label}`);
+        this.ui.toast(`${this.level.currentDef.door.label} unlocked! Checkpoint saved.`);
       },
       () => {
         this.playState = PLAY_STATE.RUNNING;
@@ -560,7 +598,7 @@ export class GameplayScene {
         this.audio.playDoorUnlock();
         this.ui.toast(`Unlocked ${label} with ${keyName}!`);
         this._recordObjective(`unlocked_door_${this.level.floorIndex + 1}`, 1, true);
-        this.saveProgress();
+        this.saveCheckpoint(`Unlocked ${label}`);
       } else {
         this.audio.playClick();
         this.ui.toast(`Locked — find the ${keyName}.`);
@@ -691,6 +729,7 @@ export class GameplayScene {
         station,
         () => {
           this.level.markPuzzleSolved(station.id);
+          this.saveManager.markPuzzleCompleted(station.id);
           this.playState = PLAY_STATE.RUNNING;
           this.controls.resetTransient();
 
@@ -712,7 +751,7 @@ export class GameplayScene {
             this.player.sanity = Math.min(100, this.player.sanity + reward.sanity);
           }
           this._recordObjective(`solved_${station.id}`, 1, true);
-          this.saveProgress();
+          this.saveCheckpoint(`Solved ${station.title}`);
           this.ui.toast(station.successText || `${station.title} solved!`);
         },
         () => {
@@ -749,6 +788,12 @@ export class GameplayScene {
   fixedUpdate(fixedDt) {
     if (this.playState !== PLAY_STATE.RUNNING) return;
     this.sceneTime += fixedDt;
+
+    this.autoSaveTimer += fixedDt;
+    if (this.autoSaveTimer >= 4.0) {
+      this.autoSaveTimer = 0;
+      this.saveProgress();
+    }
 
     if (this.controls.consumeHide()) {
       this._toggleHiding();
@@ -849,6 +894,7 @@ export class GameplayScene {
             );
             return;
           }
+          this.saveProgress();
         }
       }
     }

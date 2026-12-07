@@ -18,10 +18,19 @@ export class TitleScene {
 
   enter(params = {}) {
     if (params.mode === "end") {
-      this.ui.showEndScreen(Boolean(params.victory), params.message || "");
+      this.ui.showEndScreen(Boolean(params.victory), params.message || "", this.saveManager.hasCheckpoint());
     } else {
-      this.ui.setContinueAvailable(this.saveManager.hasSave());
+      const hasSave = this.saveManager.hasSave() || this.saveManager.hasCheckpoint();
+      this.ui.setContinueAvailable(hasSave);
       this.ui.showTitle();
+      if (hasSave) {
+        const sum = this.saveManager.getSaveSummary();
+        if (sum) {
+          this.ui.setMenuStatus(
+            `Saved Run: ${sum.floorName} • ${sum.itemCount} items • ${sum.puzzleCount} puzzles solved`
+          );
+        }
+      }
     }
   }
 
