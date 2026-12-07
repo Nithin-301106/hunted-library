@@ -78,6 +78,20 @@ export class AtmosphereFX {
   configureWorld(worldWidth, worldHeight) {
     this.worldW = Math.max(320, worldWidth);
     this.worldH = Math.max(240, worldHeight);
+
+    for (let i = 0; i < this.fogWisps.length; i++) {
+      this.fogWisps[i].x = this.fogWisps[i].x % this.worldW;
+      this.fogWisps[i].y = this.fogWisps[i].y % this.worldH;
+    }
+    for (let i = 0; i < this.dustPool.length; i++) {
+      this.dustPool[i].x = this.dustPool[i].x % this.worldW;
+      this.dustPool[i].y = this.dustPool[i].y % this.worldH;
+    }
+    for (let i = 0; i < this.shadowTendrils.length; i++) {
+      this.shadowTendrils[i].x = ((this.shadowTendrils[i].x - 48) % Math.max(96, this.worldW - 96)) + 48;
+      this.shadowTendrils[i].y = ((this.shadowTendrils[i].y - 48) % Math.max(96, this.worldH - 96)) + 48;
+    }
+
     this.disturbanceTimer = 9 + Math.random() * 6;
     this.activeDisturbance = null;
     this.disturbanceTimeLeft = 0;

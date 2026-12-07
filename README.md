@@ -13,7 +13,7 @@ A 2D atmospheric horror survival game built with **HTML5**, **CSS3**, **JavaScri
 
 ## Project Structure
 ```text
-hunted-library/
+hunted-library/Add atmospheric fog, animated shadows, dust particles, flickering lights and occasional environmental disturbances. Optimize visual effects for Android performance.
 ├── index.html
 ├── style.css
 ├── manifest.json
