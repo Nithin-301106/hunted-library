@@ -85,8 +85,8 @@ export class Renderer {
 
   renderLighting({ camera, player, level, elapsed }) {
     const lctx = this.lightCtx;
-    const camX = camera.getRenderX();
-    const camY = camera.getRenderY();
+    const camX = Math.round(camera.getRenderX());
+    const camY = Math.round(camera.getRenderY());
 
     lctx.globalCompositeOperation = "source-over";
     lctx.clearRect(0, 0, this.viewWidth, this.viewHeight);

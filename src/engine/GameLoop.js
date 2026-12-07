@@ -72,9 +72,9 @@ export class GameLoop {
     const dt = Math.max(0, Math.min(this.maxDt, rawDt));
 
     this.elapsed += dt;
-    this.frameTimeMs = rawDt * 1000;
+    this.frameTimeMs = dt * 1000;
     this._fpsFrames++;
-    this._fpsTimer += rawDt;
+    this._fpsTimer += dt;
 
     if (this._fpsTimer >= 1.0) {
       this.fps = Math.round(this._fpsFrames / this._fpsTimer);
