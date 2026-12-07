@@ -111,7 +111,7 @@ class HuntedLibraryApp {
     this.assets.loadManifest(
       {
         images: [
-          { key: "player", url: "assets/characters/player.png" },
+          { key: "student", url: "assets/characters/student-sheet.png" },
           { key: "ghost", url: "assets/enemies/ghost.png" }
         ]
       },

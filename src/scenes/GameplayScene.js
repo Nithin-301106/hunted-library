@@ -106,6 +106,7 @@ export class GameplayScene {
     );
     this.player.setPosition(spawn.x, spawn.y);
     this.player.angle = 0;
+    this.player.facing = "right";
     this.ghost.configure(this.level);
     this.camera.snapTo(
       this.player.x,
@@ -337,7 +338,7 @@ export class GameplayScene {
     renderer.drawCachedStaticLevel(this.level);
     this.level.renderDynamic(renderer.ctx, this.sceneTime, this.camera);
 
-    const playerSprite = this.assets.getImage("player");
+    const playerSprite = this.assets.getImage("student");
     this.player.render(renderer.ctx, this.sceneTime, playerSprite);
 
     const ghostVisible =
