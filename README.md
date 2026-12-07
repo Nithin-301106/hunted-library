@@ -15,7 +15,8 @@ A 2D atmospheric horror survival game built with **HTML5**, **CSS3**, **JavaScri
   - **Floor 2 — Sunken Study Wing**: Patrolled by *The Faceless Librarian* and *The Crawler*. Collect 3 Study Pages to crack the Study Wing Cipher.
   - **Floor 3 — Forbidden Archives**: Patrolled by *The Crawler* and *The Forgotten Student*. Recover 2 Forbidden Folios to unlock the Vault Gate.
   - **Floor 4 — The Obsidian Vault**: Guarded by *The Archive Keeper*, *The Forgotten Student*, and *The Faceless Librarian*. Retrieve the Ashen Rune Tablet and align the Elemental Runes to escape.
-- **Mobile Inventory, Procedural Web Audio & Local Save**: Touch-friendly categorized Satchel (`All`, `Keys`, `Notes`, `Books`, `Puzzle`, `Gear`) to collect, inspect, use, and drop keys, lore notes, ancient books, batteries, and puzzle relics, with Web Audio SFX and `localStorage` persistence.
+- **Mobile Inventory, Procedural Web Audio & Local Save**: Touch-friendly categorized Satchel (`All`, `Keys`, `Notes`, `Books`, `Puzzle`, `Gear`) to collect, inspect, use, and drop keys, lore notes, 5 ancient books, batteries, and puzzle relics, with live objective progress tracking, collection animations, and `localStorage` persistence.
+- **10 Logical Puzzles with Optional Hints**: Chronological book sequencing, 4-digit locker & door cipher codes, coupled switch relays, dust-wiped UV hidden symbols, Caesar-shift diary decoding, and the multi-stage final exit combination—each with progressive optional hints.
 
 ## Project Structure
 ```text

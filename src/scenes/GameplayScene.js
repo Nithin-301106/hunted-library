@@ -356,6 +356,12 @@ export class GameplayScene {
       }
     }
 
+    for (const st of this.level.puzzleStations) {
+      if (!st.solved && Math.hypot(st.x - this.player.x, st.y - this.player.y) <= interactDist + 6) {
+        return { type: "puzzle_station", target: st, label: `Solve: ${st.title}` };
+      }
+    }
+
     const doorPos = this.level.getDoorWorldPos();
     if (Math.hypot(doorPos.x - this.player.x, doorPos.y - this.player.y) <= TILE_SIZE * 1.2) {
       if (!this.level.doorUnlocked) {
@@ -569,6 +575,41 @@ export class GameplayScene {
         this.playState = PLAY_STATE.RUNNING;
         this.controls.resetTransient();
       });
+    } else if (interactable.type === "puzzle_station") {
+      const station = interactable.target;
+      this.playState = PLAY_STATE.MODAL;
+      this.puzzles.open(
+        station,
+        () => {
+          this.level.markPuzzleSolved(station.id);
+          this.playState = PLAY_STATE.RUNNING;
+          this.controls.resetTransient();
+
+          const reward = station.reward || {};
+          if (reward.itemId) {
+            this.inventory.addItem(reward.itemId, 1);
+            this.level.addPickupEffect({
+              x: station.x,
+              y: station.y,
+              label: `+ ${reward.itemName || reward.itemId}`,
+              color: "#8fe3ff"
+            });
+            this.ui.triggerCollectionAnimation();
+          }
+          if (reward.battery) {
+            this.player.rechargeBattery(reward.battery);
+          }
+          if (reward.sanity) {
+            this.player.sanity = Math.min(100, this.player.sanity + reward.sanity);
+          }
+          this.saveProgress();
+          this.ui.toast(station.successText || `${station.title} solved!`);
+        },
+        () => {
+          this.playState = PLAY_STATE.RUNNING;
+          this.controls.resetTransient();
+        }
+      );
     } else if (interactable.type === "puzzle") {
       this._openExitPuzzle();
     } else if (interactable.type === "exit") {

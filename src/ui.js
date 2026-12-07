@@ -31,6 +31,7 @@ export class UIManager {
     this.progClues = document.getElementById("prog-clues");
     this.progKey = document.getElementById("prog-key");
     this.progBooks = document.getElementById("prog-books");
+    this.progPuzzles = document.getElementById("prog-puzzles");
     this.btnHudInventory = document.getElementById("btn-hud-inventory");
     this.inventoryCount = document.getElementById("inventory-count");
     this.btnTouchBag = document.getElementById("btn-touch-bag");
@@ -208,6 +209,10 @@ export class UIManager {
     if (this.progBooks) {
       this.progBooks.textContent = `Books ${progress.books.collected}/${progress.books.total}`;
       this.progBooks.classList.toggle("complete", progress.books.collected >= progress.books.total);
+    }
+    if (this.progPuzzles && progress.puzzles) {
+      this.progPuzzles.textContent = `Puzzles ${progress.puzzles.solved}/${progress.puzzles.total}`;
+      this.progPuzzles.classList.toggle("complete", progress.puzzles.solved >= progress.puzzles.total);
     }
 
     const totalItems = String(inventory.getTotalCount());

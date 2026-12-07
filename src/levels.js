@@ -61,8 +61,35 @@ const FLOOR_DEFS = [
       type: "cipher",
       title: "Archive Brass Cipher",
       description: "Enter the 4-digit code whispered across the Torn Pages.",
-      solution: [3, 7, 1, 9]
+      solution: [3, 7, 1, 9],
+      hints: [
+        "Inspect Torn Pages I, II, and III in your Satchel—each line names one or two digits in sequence.",
+        "THREE candles (3), SEVEN bells & ONE cracked (7, 1), NINE steps (9) -> 3 - 7 - 1 - 9."
+      ]
     },
+    puzzleStations: [
+      {
+        id: "floor1_books",
+        col: 14,
+        row: 7,
+        type: "book_sequence",
+        title: "Crimson Spine Index",
+        description: "Shelve these four bound volumes from earliest to latest publication year.",
+        books: [
+          { id: "b1879", title: "Curfew Ledger", subtitle: "Published 1879" },
+          { id: "b1812", title: "Ashes of the Choir", subtitle: "Published 1812" },
+          { id: "b1894", title: "Midnight Exit Seal", subtitle: "Published 1894" },
+          { id: "b1844", title: "Bell-Tower Hymns", subtitle: "Published 1844" }
+        ],
+        solution: ["b1812", "b1844", "b1879", "b1894"],
+        hints: [
+          "Compare the four-digit years printed beneath each book title.",
+          "Chronological order: Ashes (1812) -> Bell-Tower (1844) -> Curfew (1879) -> Midnight (1894)."
+        ],
+        reward: { itemId: "lavender_salts", itemName: "Lavender Salts", sanity: 15 },
+        successText: "The index drawer slides open, revealing calming Lavender Salts!"
+      }
+    ],
     items: [
       { id: "torn_page_1", col: 3, row: 1, name: "Torn Page I" },
       { id: "torn_page_2", col: 12, row: 5, name: "Torn Page II" },
@@ -153,8 +180,52 @@ const FLOOR_DEFS = [
       type: "cipher",
       title: "Study Wing Cipher",
       description: "Enter the 4-digit code compiled across the three Study Pages.",
-      solution: [4, 2, 8, 6]
+      solution: [4, 2, 8, 6],
+      hints: [
+        "Inspect Chained Folios I, II, and III in your Satchel for the digits.",
+        "FOUR lanterns & TWO desks (4, 2), EIGHT bells (8), SIX chains (6) -> 4 - 2 - 8 - 6."
+      ]
     },
+    puzzleStations: [
+      {
+        id: "floor2_locker",
+        col: 5,
+        row: 1,
+        type: "cipher",
+        title: "Flooded Locker Combination",
+        description: "Padlock riddle: 'A PAIR of eyes, fingers of ONE hand, legs of a SPIDER, corners of an HOURGLASS frame.'",
+        submitLabel: "Unlock Locker",
+        solution: [2, 5, 8, 4],
+        hints: [
+          "Count each image numerically: a pair (2), fingers on one hand (5), spider legs (8), frame corners (4).",
+          "Dial the locker code: 2 - 5 - 8 - 4."
+        ],
+        reward: { itemId: "lavender_salts", itemName: "Lavender Salts", battery: 20 },
+        successText: "The rusted locker clicks open, revealing supplies!"
+      },
+      {
+        id: "floor2_switches",
+        col: 9,
+        row: 7,
+        type: "switches",
+        title: "Floodgate Conduit Switches",
+        description: "Flip the brass levers to power all four relays simultaneously.",
+        initialState: [false, false, false, false],
+        targetState: [true, true, true, true],
+        wiring: [
+          [0, 1],
+          [1, 2],
+          [2, 3],
+          [0, 3]
+        ],
+        hints: [
+          "Each lever flips two relays at once. Pick two non-overlapping levers covering Relays 1-4.",
+          "Pull Lever 1 (Relays 1 & 2) and Lever 3 (Relays 3 & 4)."
+        ],
+        reward: { itemId: "battery_cell", itemName: "Battery Cell", sanity: 10 },
+        successText: "Surge relays stabilized — a fresh Battery Cell drops from the housing!"
+      }
+    ],
     items: [
       { id: "study_page_1", col: 3, row: 1, name: "Study Page I" },
       { id: "study_page_2", col: 11, row: 13, name: "Study Page II" },
@@ -244,8 +315,54 @@ const FLOOR_DEFS = [
       type: "cipher",
       title: "Forbidden Index Lock",
       description: "Combine both Forbidden Archive Folios to unlock the Vault Gate.",
-      solution: [6, 0, 5, 2]
+      solution: [6, 0, 5, 2],
+      hints: [
+        "Inspect Vault Ciphers I and II in your Satchel.",
+        "SIX shadows past ZERO lamps (6, 0), FIVE scratches & TWO iron doors (5, 2) -> 6 - 0 - 5 - 2."
+      ]
     },
+    puzzleStations: [
+      {
+        id: "floor3_symbols",
+        col: 9,
+        row: 5,
+        type: "hidden_symbols",
+        title: "Nocturnal UV Mural",
+        description: "Wipe away the dust to reveal hidden sigils, then select ONLY Moon, Triad, and Broken Seal.",
+        tiles: [
+          { id: "sym_sun", glyph: "☉", label: "Daystar" },
+          { id: "sym_moon", glyph: "☽", label: "Crescent Moon" },
+          { id: "sym_ankh", glyph: "☥", label: "Gilded Key" },
+          { id: "sym_triad", glyph: "△", label: "Triad" },
+          { id: "sym_star", glyph: "✧", label: "Choir Star" },
+          { id: "sym_seal", glyph: "◈", label: "Broken Seal" }
+        ],
+        solution: ["sym_moon", "sym_triad", "sym_seal"],
+        hints: [
+          "Tap every dusty stone plate once to uncover its glowing UV sigil.",
+          "Select only Crescent Moon (☽), Triad (△), and Broken Seal (◈)."
+        ],
+        reward: { itemId: "lavender_salts", itemName: "Lavender Salts", sanity: 20 },
+        successText: "Ancient wards hum softly, restoring clarity and revealing Lavender Salts!"
+      },
+      {
+        id: "floor3_diary",
+        col: 10,
+        row: 11,
+        type: "diary_decode",
+        title: "Encrypted Diary Decoding",
+        description: "Decode the Scholar's locked diary clasp by reversing a Caesar +3 letter shift.",
+        cipherRule: "Shift each letter 3 steps BACK (D -> A, E -> B, ...)",
+        cipherText: "X P E U D",
+        solution: "UMBRA",
+        hints: [
+          "Count 3 letters backward for each symbol: X(-3)=U, P(-3)=M, E(-3)=B...",
+          "The decoded Latin word for shadow is U - M - B - R - A (UMBRA)."
+        ],
+        reward: { itemId: "battery_cell", itemName: "Battery Cell", sanity: 12 },
+        successText: "The diary clasp unlocks — stowed inside is a fresh Battery Cell!"
+      }
+    ],
     items: [
       { id: "archive_page_1", col: 12, row: 1, name: "Forbidden Folio I" },
       { id: "archive_page_2", col: 20, row: 13, name: "Forbidden Folio II" },
@@ -341,11 +458,41 @@ const FLOOR_DEFS = [
     ],
     puzzle: {
       id: "floor4_runes",
-      type: "runes",
-      title: "Forbidden Exit Seal",
-      description: "Activate the four elemental runes in the exact order inscribed on the Ashen Tablet.",
-      solution: ["IGNIS", "UMBRA", "AQUA", "AETHER"]
+      type: "final_combo",
+      title: "Final Courtyard Exit Seal",
+      description: "Align the Ashen Rune order and set the 3-dial Curfew Seal: Total Ancient Books (5), Library Wings (4), Courtyard Gate (1).",
+      runeSolution: ["IGNIS", "UMBRA", "AQUA", "AETHER"],
+      dialSolution: [5, 4, 1],
+      hints: [
+        "Step 1 uses the Ashen Rune Tablet order (IGNIS -> UMBRA -> AQUA -> AETHER).",
+        "Step 2 encodes 5 Ancient Books, 4 Library Wings, and 1 Exit Gate -> 5 - 4 - 1."
+      ],
+      successText: "The Elemental Runes and Iron Tumblers shatter the final lock!"
     },
+    puzzleStations: [
+      {
+        id: "floor4_switches",
+        col: 10,
+        row: 7,
+        type: "switches",
+        title: "Keeper's Ward Circuit",
+        description: "Override the Vault's heavy breaker switches so all four emergency lamps shine at once.",
+        initialState: [false, false, false, true],
+        targetState: [true, true, true, true],
+        wiring: [
+          [0, 1],
+          [1, 2, 3],
+          [2, 3],
+          [0, 2]
+        ],
+        hints: [
+          "Relay 4 starts ON. Notice Lever 4 toggles Relays 1 & 3, while Lever 2 + Lever 3 toggle 2, 3, 4 twice.",
+          "Flip Lever 2, Lever 3, and Lever 4 (leaving Lever 1 untouched) to light all four relays."
+        ],
+        reward: { itemId: "battery_cell", itemName: "Battery Cell", sanity: 25 },
+        successText: "Emergency surge clears the Vault static and ejects a spare Battery Cell!"
+      }
+    ],
     items: [
       { id: "rune_tablet", col: 12, row: 1, name: "Ashen Rune Tablet" },
       { id: "vault_key", col: 6, row: 5, name: "Iron Vault Key" },
@@ -388,8 +535,10 @@ export class LevelManager {
     this.alcoves = [];
     this.items = [];
     this.notes = [];
+    this.puzzleStations = [];
     this.doorUnlocked = false;
     this.unlockedInteriorDoors = new Set();
+    this.solvedPuzzles = new Set();
     this.searchedTiles = new Set();
     this.soundRipples = [];
     this.pickupEffects = [];
@@ -430,6 +579,7 @@ export class LevelManager {
     this.alcoves = this.tileMap.alcoves;
     this.doorUnlocked = unlocked;
     this.unlockedInteriorDoors = new Set(savedState?.unlockedInteriorDoors || []);
+    this.solvedPuzzles = new Set(savedState?.solvedPuzzleIds || []);
     this.searchedTiles = new Set(savedState?.searchedTileKeys || []);
     this.soundRipples = [];
     this.pickupEffects = [];
@@ -459,6 +609,22 @@ export class LevelManager {
       ...this.tileToWorld(note.col, note.row),
       read: readSet.has(note.id)
     }));
+
+    this.puzzleStations = (def.puzzleStations || []).map((st) => ({
+      ...st,
+      ...this.tileToWorld(st.col, st.row),
+      solved: this.solvedPuzzles.has(st.id)
+    }));
+  }
+
+  isPuzzleSolved(id) {
+    return this.solvedPuzzles.has(id);
+  }
+
+  markPuzzleSolved(id) {
+    this.solvedPuzzles.add(id);
+    const station = this.puzzleStations.find((s) => s.id === id);
+    if (station) station.solved = true;
   }
 
   getWorldWidth() {
@@ -651,6 +817,10 @@ export class LevelManager {
         collected: inventory ? inventory.getCollectedBooksCount() : 0,
         total: TOTAL_ANCIENT_BOOKS
       },
+      puzzles: {
+        solved: this.puzzleStations.filter((s) => s.solved).length + (this.doorUnlocked ? 1 : 0),
+        total: this.puzzleStations.length + 1
+      },
       doorUnlocked: this.doorUnlocked
     };
   }
@@ -727,6 +897,7 @@ export class LevelManager {
       floorIndex: this.floorIndex,
       doorUnlocked: this.doorUnlocked,
       unlockedInteriorDoors: Array.from(this.unlockedInteriorDoors),
+      solvedPuzzleIds: Array.from(this.solvedPuzzles),
       openTileKeys: Array.from(this.tileMap.openTiles),
       searchedTileKeys: Array.from(this.searchedTiles),
       collectedItemKeys: this.items.filter((i) => i.collected && !i.dropped).map((i) => i.key),
@@ -988,6 +1159,29 @@ export class LevelManager {
         ctx.fillRect(-4, -1, 8, 2);
         ctx.fillRect(-4, 3, 6, 2);
       }
+      ctx.restore();
+    }
+
+    // Interactive Puzzle Stations
+    for (const st of this.puzzleStations) {
+      if (camera && !camera.isRectVisible(st.x - 16, st.y - 16, 32, 32, 16)) continue;
+      const pulse = st.solved ? 0.35 : 0.72 + Math.sin(time * 4.5 + st.col) * 0.22;
+      ctx.save();
+      ctx.translate(st.x, st.y);
+      ctx.fillStyle = st.solved ? "rgba(116, 178, 128, 0.22)" : `rgba(118, 198, 240, ${0.26 * pulse})`;
+      ctx.beginPath();
+      ctx.arc(0, 0, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = st.solved ? "#2d4034" : "#222938";
+      ctx.fillRect(-9, -9, 18, 18);
+      ctx.strokeStyle = st.solved ? "#7ad696" : "#8cd8ff";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(-9, -9, 18, 18);
+      ctx.fillStyle = st.solved ? "#7ad696" : "#f0cf65";
+      ctx.font = "bold 11px Georgia, serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(st.solved ? "✓" : "?", 0, 1);
       ctx.restore();
     }
 
