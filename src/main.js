@@ -27,6 +27,7 @@ class HuntedLibraryApp {
     this.settings = this.saveManager.loadSettings();
     this.audio = new AudioEngine();
     this.ui = new UIManager();
+    this._modalSource = "title";
 
     this._applySettings();
 
@@ -81,10 +82,11 @@ class HuntedLibraryApp {
         if (this.controls.consumeMute()) {
           this.toggleAudio();
         }
-        if (this.scenes.currentName === "title" && this.controls.consumePause()) {
-          this.ui.setSettingsVisible(false);
-          this.ui.setInstructionsVisible(false);
-          this.ui.setExitVisible(false);
+        if (this.ui.isSettingsVisible() || this.ui.isInstructionsVisible() || this.ui.isExitVisible()) {
+          if (this.controls.consumePause()) {
+            this._closeOverlayModals();
+          }
+          return;
         }
         this.scenes.update(dt, ts);
       },
@@ -119,20 +121,53 @@ class HuntedLibraryApp {
 
   _applySettings() {
     this.audio.setMuted(this.settings.muted);
-    this.audio.setVolume(this.settings.volume);
+    this.audio.setMusicVolume(this.settings.musicVolume);
+    this.audio.setSfxVolume(this.settings.sfxVolume);
     this.camera.shakeEnabled = this.settings.screenShake;
     this.ui.setAudioLabel(this.settings.muted);
     this.ui.setTouchControlsVisible(this.settings.touchControls);
 
     const btnAudio = document.getElementById("btn-setting-audio");
-    const volumeSlider = document.getElementById("input-setting-volume");
+    const musicSlider = document.getElementById("input-setting-music");
+    const sfxSlider = document.getElementById("input-setting-sfx");
+    const labelMusic = document.getElementById("label-music-vol");
+    const labelSfx = document.getElementById("label-sfx-vol");
     const btnShake = document.getElementById("btn-setting-shake");
     const btnTouch = document.getElementById("btn-setting-touch");
 
-    if (btnAudio) btnAudio.textContent = this.settings.muted ? "Off" : "On";
-    if (volumeSlider) volumeSlider.value = String(Math.round(this.settings.volume * 100));
+    const musicPct = Math.round(this.settings.musicVolume * 100);
+    const sfxPct = Math.round(this.settings.sfxVolume * 100);
+
+    if (btnAudio) btnAudio.textContent = this.settings.muted ? "Muted" : "Unmuted";
+    if (musicSlider) musicSlider.value = String(musicPct);
+    if (sfxSlider) sfxSlider.value = String(sfxPct);
+    if (labelMusic) labelMusic.textContent = `${musicPct}%`;
+    if (labelSfx) labelSfx.textContent = `${sfxPct}%`;
     if (btnShake) btnShake.textContent = this.settings.screenShake ? "On" : "Off";
     if (btnTouch) btnTouch.textContent = this.settings.touchControls ? "Shown" : "Hidden";
+  }
+
+  _openSettings(source) {
+    this._modalSource = source;
+    if (source === "pause") this.ui.setPauseVisible(false);
+    this._applySettings();
+    this.ui.setSettingsVisible(true);
+  }
+
+  _openInstructions(source) {
+    this._modalSource = source;
+    if (source === "pause") this.ui.setPauseVisible(false);
+    this.ui.setInstructionsVisible(true);
+  }
+
+  _closeOverlayModals() {
+    this.ui.setSettingsVisible(false);
+    this.ui.setInstructionsVisible(false);
+    this.ui.setExitVisible(false);
+    if (this._modalSource === "pause" && this.scenes.currentName === "gameplay") {
+      this.ui.setPauseVisible(true);
+    }
+    this._modalSource = "title";
   }
 
   _bindUIEvents() {
@@ -155,12 +190,17 @@ class HuntedLibraryApp {
     document.getElementById("btn-settings").addEventListener("click", () => {
       this.audio.unlock();
       this.audio.playClick();
-      this._applySettings();
-      this.ui.setSettingsVisible(true);
+      this._openSettings("title");
     });
+    document.getElementById("btn-pause-settings").addEventListener("click", () => {
+      this.audio.unlock();
+      this.audio.playClick();
+      this._openSettings("pause");
+    });
+
     const closeSettings = () => {
       this.audio.playClick();
-      this.ui.setSettingsVisible(false);
+      this._closeOverlayModals();
     };
     document.getElementById("btn-close-settings").addEventListener("click", closeSettings);
     document.getElementById("btn-settings-done").addEventListener("click", closeSettings);
@@ -173,11 +213,23 @@ class HuntedLibraryApp {
       this.audio.playClick();
     });
 
-    document.getElementById("input-setting-volume").addEventListener("input", (e) => {
+    document.getElementById("input-setting-music").addEventListener("input", (e) => {
       this.audio.unlock();
-      this.settings.volume = Number(e.target.value) / 100;
+      this.settings.musicVolume = Number(e.target.value) / 100;
       this.saveManager.saveSettings(this.settings);
       this._applySettings();
+    });
+
+    document.getElementById("input-setting-sfx").addEventListener("input", (e) => {
+      this.audio.unlock();
+      this.settings.sfxVolume = Number(e.target.value) / 100;
+      this.saveManager.saveSettings(this.settings);
+      this._applySettings();
+    });
+
+    document.getElementById("input-setting-sfx").addEventListener("change", () => {
+      this.audio.unlock();
+      this.audio.playClick();
     });
 
     document.getElementById("btn-setting-shake").addEventListener("click", () => {
@@ -202,16 +254,25 @@ class HuntedLibraryApp {
       this.saveManager.clear();
       this.ui.setContinueAvailable(false);
       this.ui.setMenuStatus("Saved expedition erased.");
+      if (this.scenes.currentName === "gameplay") {
+        this.ui.toast("Saved expedition erased.");
+      }
     });
 
     document.getElementById("btn-instructions").addEventListener("click", () => {
       this.audio.unlock();
       this.audio.playClick();
-      this.ui.setInstructionsVisible(true);
+      this._openInstructions("title");
     });
+    document.getElementById("btn-pause-instructions").addEventListener("click", () => {
+      this.audio.unlock();
+      this.audio.playClick();
+      this._openInstructions("pause");
+    });
+
     const closeInstructions = () => {
       this.audio.playClick();
-      this.ui.setInstructionsVisible(false);
+      this._closeOverlayModals();
     };
     document.getElementById("btn-close-instructions").addEventListener("click", closeInstructions);
     document.getElementById("btn-instructions-done").addEventListener("click", closeInstructions);

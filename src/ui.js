@@ -77,12 +77,24 @@ export class UIManager {
     this.screenSettings.classList.toggle("hidden", !visible);
   }
 
+  isSettingsVisible() {
+    return !this.screenSettings.classList.contains("hidden");
+  }
+
   setInstructionsVisible(visible) {
     this.screenInstructions.classList.toggle("hidden", !visible);
   }
 
+  isInstructionsVisible() {
+    return !this.screenInstructions.classList.contains("hidden");
+  }
+
   setExitVisible(visible) {
     this.screenExit.classList.toggle("hidden", !visible);
+  }
+
+  isExitVisible() {
+    return !this.screenExit.classList.contains("hidden");
   }
 
   showHUD() {
