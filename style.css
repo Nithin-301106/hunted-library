@@ -127,6 +127,27 @@ body {
   box-shadow: inset 0 0 90px rgba(184, 32, 48, 0.65);
 }
 
+.fear-overlay.sanity-mid {
+  box-shadow: inset 0 0 80px rgba(72, 92, 168, 0.42);
+}
+
+.fear-overlay.sanity-high {
+  box-shadow: inset 0 0 110px rgba(142, 34, 96, 0.62);
+}
+
+@keyframes sanityCanvasPulse {
+  0%, 100% { filter: contrast(1.06) saturate(0.88); }
+  50% { filter: contrast(1.16) saturate(0.74) hue-rotate(-6deg); }
+}
+
+#game-canvas.sanity-distort {
+  filter: contrast(1.08) saturate(0.84);
+}
+
+#game-canvas.sanity-panic {
+  animation: sanityCanvasPulse 1.6s ease-in-out infinite;
+}
+
 /* HUD */
 .hud {
   position: absolute;
@@ -193,6 +214,11 @@ body {
 
 .stat-fill.health { background: linear-gradient(90deg, #99242d, #d84b56); }
 .stat-fill.sanity { background: linear-gradient(90deg, #3c6096, #73a3eb); }
+
+.stat-fill.sanity.critical {
+  background: linear-gradient(90deg, #6e2a7e, #cf56a8);
+  animation: batteryPulse 0.85s ease-in-out infinite;
+}
 .stat-fill.stamina { background: linear-gradient(90deg, #3a7c52, #64c487); }
 .stat-fill.stamina.exhausted { background: linear-gradient(90deg, #752c32, #b84a54); }
 .stat-fill.battery { background: linear-gradient(90deg, #a88225, #f0cf65); }

@@ -17,6 +17,7 @@ const ITEM_ICONS = {
 export class UIManager {
   constructor() {
     this.hud = document.getElementById("hud");
+    this.gameCanvas = document.getElementById("game-canvas");
     this.fearOverlay = document.getElementById("fear-overlay");
 
     this.barHealth = document.getElementById("bar-health");
@@ -100,6 +101,8 @@ export class UIManager {
 
   showTitle() {
     this.hud.classList.add("hidden");
+    if (this.gameCanvas) this.gameCanvas.classList.remove("sanity-distort", "sanity-panic");
+    if (this.fearOverlay) this.fearOverlay.classList.remove("sanity-mid", "sanity-high");
     if (this.screenLevels) this.screenLevels.classList.add("hidden");
     this.screenSettings.classList.add("hidden");
     this.screenInstructions.classList.add("hidden");
@@ -209,11 +212,19 @@ export class UIManager {
     }
   }
 
+  clearCanvasDistortion() {
+    if (this.gameCanvas) {
+      this.gameCanvas.classList.remove("sanity-distort", "sanity-panic");
+    }
+  }
+
   setPauseVisible(visible) {
+    if (visible) this.clearCanvasDistortion();
     this.screenPause.classList.toggle("hidden", !visible);
   }
 
   setInventoryVisible(visible) {
+    if (visible) this.clearCanvasDistortion();
     this.screenInventory.classList.toggle("hidden", !visible);
   }
 
@@ -312,7 +323,20 @@ export class UIManager {
     }
 
     const inDanger = ghostDistance < 175 && !player.isHiding;
+    const lowSan = player.sanity < 50;
+    const critSan = player.sanity < 30;
     this.fearOverlay.classList.toggle("danger", inDanger || player.health <= 30);
+    this.fearOverlay.classList.toggle("sanity-mid", lowSan && !critSan);
+    this.fearOverlay.classList.toggle("sanity-high", critSan);
+    this.barSanity.classList.toggle("critical", critSan);
+    if (this.gameCanvas) {
+      const noModal = this.screenInventory.classList.contains("hidden") &&
+        (!this.screenObjectives || this.screenObjectives.classList.contains("hidden")) &&
+        this.screenNote.classList.contains("hidden") &&
+        this.screenPause.classList.contains("hidden");
+      this.gameCanvas.classList.toggle("sanity-distort", noModal && lowSan);
+      this.gameCanvas.classList.toggle("sanity-panic", noModal && critSan);
+    }
   }
 
   triggerCollectionAnimation() {

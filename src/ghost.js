@@ -376,7 +376,8 @@ export class Ghost {
 
     if (visibleNow) {
       const rampBase = distToPlayer < 160 || inProximity ? 10 : 4.2;
-      const rampRate = this.flinching ? rampBase * 0.45 : rampBase;
+      const sanityBoost = (player.sanity ?? 100) < 30 ? 1.18 : 1;
+      const rampRate = (this.flinching ? rampBase * 0.45 : rampBase) * sanityBoost;
       this.detectionMeter = Math.min(1, this.detectionMeter + rampRate * dt);
     } else {
       this.detectionMeter = Math.max(0, this.detectionMeter - 1.5 * dt);

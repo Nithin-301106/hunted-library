@@ -4,6 +4,7 @@ import { Ghost, GHOST_STATE } from "../ghost.js";
 import { InventorySystem, ITEM_CATALOG, TOTAL_ANCIENT_BOOKS } from "../inventory.js";
 import { ObjectiveSystem } from "../objectives.js";
 import { AtmosphereFX } from "../engine/AtmosphereFX.js";
+import { SanityFX } from "../engine/SanityFX.js";
 
 const PLAY_STATE = {
   RUNNING: "RUNNING",
@@ -46,12 +47,14 @@ export class GameplayScene {
     this.inventory = new InventorySystem();
     this.objectives = new ObjectiveSystem(this.saveManager.loadSavedObjectives());
     this.atmosphere = new AtmosphereFX();
+    this.sanityFX = new SanityFX();
     this.openedSecretKeys = new Set();
 
     this.playState = PLAY_STATE.RUNNING;
     this.ghostDistance = 999;
     this.sceneTime = 0;
     this.lightMultiplier = 1;
+    this.lastSanityToastTime = -30;
   }
 
   _configureEnemies() {
@@ -121,6 +124,7 @@ export class GameplayScene {
 
     this.renderer.invalidateStaticCache();
     this.atmosphere.configureWorld(this.level.getWorldWidth(), this.level.getWorldHeight());
+    this.sanityFX.reset();
     this.camera.snapTo(
       this.player.x,
       this.player.y,
@@ -162,6 +166,7 @@ export class GameplayScene {
     this.openedSecretKeys.clear();
     this.renderer.invalidateStaticCache();
     this.atmosphere.configureWorld(this.level.getWorldWidth(), this.level.getWorldHeight());
+    this.sanityFX.reset();
     const spawn = this.level.tileToWorld(
       this.level.currentDef.playerSpawn.col,
       this.level.currentDef.playerSpawn.row
@@ -253,6 +258,7 @@ export class GameplayScene {
       return;
     }
 
+    this.ui.clearCanvasDistortion();
     this.playState = PLAY_STATE.MODAL;
     this.puzzles.open(
       this.level.currentDef.puzzle,
@@ -671,6 +677,7 @@ export class GameplayScene {
       this.ui.triggerCollectionAnimation();
       this._recordObjective(`collected_${note.id}`, 1, true);
       this.saveProgress();
+      this.ui.clearCanvasDistortion();
       this.playState = PLAY_STATE.MODAL;
       this.ui.showNote(note.title, note.body, () => {
         this.playState = PLAY_STATE.RUNNING;
@@ -678,6 +685,7 @@ export class GameplayScene {
       });
     } else if (interactable.type === "puzzle_station") {
       const station = interactable.target;
+      this.ui.clearCanvasDistortion();
       this.playState = PLAY_STATE.MODAL;
       this.puzzles.open(
         station,
@@ -881,6 +889,16 @@ export class GameplayScene {
     const fx = this.atmosphere.update(dt, this.sceneTime, this.player, this.audio, this.camera);
     this.lightMultiplier = fx.lightMultiplier;
 
+    const sfxState = this.sanityFX.update(dt, this.sceneTime, this.player, this.level, this.audio);
+    if (sfxState.triggeredWhisper && this.sceneTime - this.lastSanityToastTime > 16) {
+      this.lastSanityToastTime = this.sceneTime;
+      this.ui.toast(
+        sfxState.triggeredWhisper === "phantom_step"
+          ? "Phantom footsteps pace behind an empty shelf..."
+          : "Cold whispers murmur inside your skull..."
+      );
+    }
+
     if (fx.disturbanceTriggered === "thud") {
       this.ui.toast("A heavy tome crashes down in the dark...");
     } else if (fx.disturbanceTriggered === "draft") {
@@ -889,9 +907,10 @@ export class GameplayScene {
       this.ui.toast("Faint whispers echo between the darkened shelves...");
     }
 
-    if (!this.player.isHiding && this.ghostDistance < 240) {
-      const intensity = Math.max(0, 1 - this.ghostDistance / 240);
-      this.audio.updateHeartbeat(intensity, timestamp);
+    if (!this.player.isHiding && (this.ghostDistance < 240 || this.player.sanity < 20)) {
+      const distInt = this.ghostDistance < 240 ? Math.max(0, 1 - this.ghostDistance / 240) : 0;
+      const sanityInt = this.player.sanity < 20 ? 0.42 : 0;
+      this.audio.updateHeartbeat(Math.max(distInt, sanityInt), timestamp);
     }
 
     const nearby = this._findNearbyInteractable();
@@ -949,6 +968,7 @@ export class GameplayScene {
     }
 
     this.atmosphere.renderWorldShadowsAndDust(renderer.ctx, this.camera, this.sceneTime);
+    this.sanityFX.renderWorldIllusions(renderer.ctx, this.camera, this.sceneTime);
 
     renderer.endWorld();
     renderer.renderLighting({
@@ -957,8 +977,12 @@ export class GameplayScene {
       level: this.level,
       elapsed: this.sceneTime,
       ghostDistance: this.ghostDistance,
-      lightMultiplier: this.lightMultiplier
+      lightMultiplier: this.lightMultiplier,
+      beamJitter: this.sanityFX.beamJitter
     });
     this.atmosphere.renderFogOverlay(renderer.ctx, this.camera);
+    if (this.playState === PLAY_STATE.RUNNING) {
+      this.sanityFX.renderScreenDistortion(renderer.ctx, renderer.viewWidth, renderer.viewHeight, this.sceneTime);
+    }
   }
 }

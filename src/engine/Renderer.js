@@ -104,7 +104,7 @@ export class Renderer {
     return points;
   }
 
-  renderLighting({ camera, player, level, elapsed, ghostDistance = 999, lightMultiplier = 1 }) {
+  renderLighting({ camera, player, level, elapsed, ghostDistance = 999, lightMultiplier = 1, beamJitter = 1 }) {
     const lctx = this.lightCtx;
     const camX = Math.round(camera.getRenderX());
     const camY = Math.round(camera.getRenderY());
@@ -151,7 +151,7 @@ export class Renderer {
         if (fearWave > 0.72) beamIntensity = 0.55;
       }
 
-      const spread = 0.44;
+      const spread = 0.44 - Math.max(0, (50 - player.sanity) / 50) * 0.06;
       lctx.save();
       conePoints = this._tracePolygon(
         lctx,
@@ -167,7 +167,7 @@ export class Renderer {
       );
 
       const beamGrad = lctx.createRadialGradient(px, py, 10, px, py, maxBeam);
-      effectiveBeam = Math.min(1, beamIntensity * lightMultiplier);
+      effectiveBeam = Math.min(1, beamIntensity * lightMultiplier * beamJitter);
       beamGrad.addColorStop(0, `rgba(0,0,0,${(0.99 * effectiveBeam).toFixed(2)})`);
       beamGrad.addColorStop(0.65, `rgba(0,0,0,${(0.75 * effectiveBeam).toFixed(2)})`);
       beamGrad.addColorStop(1, "rgba(0,0,0,0)");
