@@ -10,15 +10,21 @@ A 2D atmospheric horror survival game built with **HTML5**, **CSS3**, **JavaScri
   - **The Crawler**: Low, erratic lunge-burst predator with weak eyesight but hyper-sensitive hearing and a snaring strike.
   - **The Forgotten Student**: Spectral stalker that recoils inside direct flashlight beams, phases closer in darkness, and drains heavy sanity.
   - **The Archive Keeper**: Heavy lantern-bearing warden that smashes closed wooden doors during pursuit.
-- **4 Balanced Playable Floors & Puzzles**:
-  - **Floor 1 — Whispering Reading Room**: Patrolled by *The Faceless Librarian*. Gather torn pages to deduce the 4-digit Archive Cipher Lock.
-  - **Floor 2 — Sunken Study Wing**: Patrolled by *The Faceless Librarian* and *The Crawler*. Collect 3 Study Pages to crack the Study Wing Cipher.
-  - **Floor 3 — Forbidden Archives**: Patrolled by *The Crawler* and *The Forgotten Student*. Recover 2 Forbidden Folios to unlock the Vault Gate.
-  - **Floor 4 — The Obsidian Vault**: Guarded by *The Archive Keeper*, *The Forgotten Student*, and *The Faceless Librarian*. Retrieve the Ashen Rune Tablet and align the Elemental Runes to escape.
+- **4 Interconnected Sequentially Unlocked Levels**:
+  - **1. The Silent Witness**: Patrolled by *The Faceless Librarian*. Recover all 3 Torn Pages and solve the Archive Brass Cipher to descend.
+  - **2. The Forbidden Archives**: Patrolled by *The Faceless Librarian* and *The Crawler*. Power the Floodgate Conduit Switches, gather 3 Folios, and unseal the Catacomb Gate.
+  - **3. Below the Dead**: Patrolled by *The Crawler* and *The Forgotten Student*. Attune the Nocturnal UV Mural, recover 2 Crypt Folios, and unlock the Ossuary Sanctum.
+  - **4. The Last Page**: Guarded by *The Archive Keeper*, *The Forgotten Student*, and *The Faceless Librarian*. Restore Keeper's Ward Circuit, recover the Ashen Rune Tablet, and break the Final Courtyard Seal.
 - **Mobile Inventory, Procedural Web Audio & Local Save**: Touch-friendly categorized Satchel (`All`, `Keys`, `Notes`, `Books`, `Puzzle`, `Gear`) to collect, inspect, use, and drop keys, lore notes, 5 ancient books, batteries, and puzzle relics, with live objective progress tracking, collection animations, and `localStorage` persistence.
 - **10 Logical Puzzles with Optional Hints**: Chronological book sequencing, 4-digit locker & door cipher codes, coupled switch relays, dust-wiped UV hidden symbols, Caesar-shift diary decoding, and the multi-stage final exit combination—each with progressive optional hints.
 
-## Project Structure
+## Project StructureCreate four complete interconnected levels:
+1. The Silent Witness.
+2. The Forbidden Archives.
+3. Below the Dead.
+4. The Last Page.
+
+Each level must have its own map, objectives, enemies, puzzles, progression requirements and exit conditions. Unlock levels sequentially.
 ```text
 hunted-library/Add atmospheric fog, animated shadows, dust particles, flickering lights and occasional environmental disturbances. Optimize visual effects for Android performance.
 ├── index.html

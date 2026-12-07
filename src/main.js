@@ -84,7 +84,12 @@ class HuntedLibraryApp {
         if (this.controls.consumeMute()) {
           this.toggleAudio();
         }
-        if (this.ui.isSettingsVisible() || this.ui.isInstructionsVisible() || this.ui.isExitVisible()) {
+        if (
+          this.ui.isSettingsVisible() ||
+          this.ui.isInstructionsVisible() ||
+          this.ui.isExitVisible() ||
+          this.ui.isLevelsVisible()
+        ) {
           if (this.controls.consumePause()) {
             this._closeOverlayModals();
           }
@@ -170,6 +175,7 @@ class HuntedLibraryApp {
     this.ui.setSettingsVisible(false);
     this.ui.setInstructionsVisible(false);
     this.ui.setExitVisible(false);
+    this.ui.setLevelsVisible(false);
     if (this._modalSource === "pause" && this.scenes.currentName === "gameplay") {
       this.ui.setPauseVisible(true);
     }
@@ -180,8 +186,29 @@ class HuntedLibraryApp {
     document.getElementById("btn-new-game").addEventListener("click", () => {
       this.audio.unlock();
       this.audio.playClick();
-      this.scenes.switchTo("gameplay", { continueSave: false });
+      this.scenes.switchTo("gameplay", { continueSave: false, startFloorIndex: 0 });
     });
+
+    document.getElementById("btn-levels").addEventListener("click", () => {
+      this.audio.unlock();
+      this.audio.playClick();
+      const levels = this.gameplayScene.level.getLevelSummaries();
+      const unlocked = this.saveManager.getUnlockedLevel();
+      const cleared = this.saveManager.getClearedLevels();
+      this.ui.renderLevelSelect(levels, unlocked, cleared, (floorIdx) => {
+        this.audio.playClick();
+        this.ui.setLevelsVisible(false);
+        this.scenes.switchTo("gameplay", { continueSave: false, startFloorIndex: floorIdx });
+      });
+      this.ui.setLevelsVisible(true);
+    });
+
+    const closeLevels = () => {
+      this.audio.playClick();
+      this.ui.setLevelsVisible(false);
+    };
+    document.getElementById("btn-close-levels").addEventListener("click", closeLevels);
+    document.getElementById("btn-levels-back").addEventListener("click", closeLevels);
 
     document.getElementById("btn-continue-game").addEventListener("click", () => {
       this.audio.unlock();

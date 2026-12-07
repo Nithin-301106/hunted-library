@@ -1,7 +1,7 @@
 import { LevelManager, TILE_SIZE } from "../levels.js";
 import { Player } from "../player.js";
 import { Ghost, GHOST_STATE } from "../ghost.js";
-import { InventorySystem, ITEM_CATALOG } from "../inventory.js";
+import { InventorySystem, ITEM_CATALOG, TOTAL_ANCIENT_BOOKS } from "../inventory.js";
 import { AtmosphereFX } from "../engine/AtmosphereFX.js";
 
 const PLAY_STATE = {
@@ -84,10 +84,10 @@ export class GameplayScene {
         this._configureEnemies();
         this.ui.toast("Loaded saved expedition.");
       } else {
-        this._startFresh();
+        this._startFresh(params.startFloorIndex || 0);
       }
     } else {
-      this._startFresh();
+      this._startFresh(params.startFloorIndex || 0);
     }
 
     this.renderer.invalidateStaticCache();
@@ -113,11 +113,13 @@ export class GameplayScene {
     }
   }
 
-  _startFresh() {
+  _startFresh(startFloor = 0) {
     this.inventory.clear();
     this.player.resetStats();
-    this._loadFloor(0);
-    this.ui.toast("Find the 3 Torn Pages to crack the Archive Lock.");
+    const maxUnlocked = this.saveManager.getUnlockedLevel();
+    const safeStart = Math.max(0, Math.min(startFloor, maxUnlocked, this.level.getFloorCount() - 1));
+    this._loadFloor(safeStart);
+    this.ui.toast(`${this.level.currentDef.name}: ${this.level.currentDef.objective}`);
   }
 
   _loadFloor(index) {
@@ -190,6 +192,15 @@ export class GameplayScene {
   }
 
   _openExitPuzzle() {
+    const req = this.level.checkExitRequirements(this.inventory);
+    if (!req.ready) {
+      this.audio.playPuzzleFail();
+      this.playState = PLAY_STATE.RUNNING;
+      this.controls.resetTransient();
+      this.ui.toast(`Exit sealed — first: ${req.missing.join(" & ")}`);
+      return;
+    }
+
     this.playState = PLAY_STATE.MODAL;
     this.puzzles.open(
       this.level.currentDef.puzzle,
@@ -365,13 +376,18 @@ export class GameplayScene {
     const doorPos = this.level.getDoorWorldPos();
     if (Math.hypot(doorPos.x - this.player.x, doorPos.y - this.player.y) <= TILE_SIZE * 1.2) {
       if (!this.level.doorUnlocked) {
-        return { type: "puzzle", label: `Unlock ${this.level.currentDef.door.label}` };
+        const req = this.level.checkExitRequirements(this.inventory);
+        return {
+          type: "puzzle",
+          label: req.ready
+            ? `Unlock ${this.level.currentDef.door.label}`
+            : `Sealed: ${req.missing[0]}`
+        };
       }
+      const nextDef = this.level.floorDefs[this.level.floorIndex + 1];
       return {
         type: "exit",
-        label: this.level.floorIndex + 1 < this.level.getFloorCount()
-          ? `Enter Floor ${this.level.floorIndex + 2}`
-          : "Enter Courtyard"
+        label: nextDef ? `Enter ${nextDef.name}` : "Escape into Midnight"
       };
     }
 
@@ -613,17 +629,24 @@ export class GameplayScene {
     } else if (interactable.type === "puzzle") {
       this._openExitPuzzle();
     } else if (interactable.type === "exit") {
-      if (this.level.floorIndex + 1 < this.level.getFloorCount()) {
+      const completedIdx = this.level.floorIndex;
+      const prevDef = this.level.currentDef;
+      this.saveManager.markLevelCleared(completedIdx);
+      this.saveManager.unlockNextLevel(completedIdx, this.level.getFloorCount() - 1);
+
+      if (completedIdx + 1 < this.level.getFloorCount()) {
         this.audio.playDoorUnlock();
-        this._loadFloor(this.level.floorIndex + 1);
-        this.ui.toast(`Entered ${this.level.currentDef.name}.`);
+        this._loadFloor(completedIdx + 1);
+        this.ui.toast(prevDef.transitionText || `Unlocked ${this.level.currentDef.name}!`);
       } else {
         this.audio.playVictory();
         this.saveManager.clear();
-        this.onEndGame(
-          true,
-          "You shattered the Forbidden Seal and stepped out into the cold midnight air. The Archive horrors remain locked behind the iron gate."
-        );
+        const booksCount = this.inventory.getCollectedBooksCount();
+        const msg =
+          booksCount >= TOTAL_ANCIENT_BOOKS
+            ? `Master of all ${TOTAL_ANCIENT_BOOKS} Ancient Books! You shattered the Final Exit Seal and broke the curfew curse beneath the midnight rain.`
+            : `You shattered the Final Exit Seal and escaped The Last Page (${booksCount}/${TOTAL_ANCIENT_BOOKS} Ancient Books recovered).`;
+        this.onEndGame(true, msg);
       }
     }
   }

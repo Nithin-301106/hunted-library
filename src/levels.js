@@ -7,8 +7,14 @@ export { TILE_REGISTRY, TileMap };
 const FLOOR_DEFS = [
   {
     id: 0,
-    name: "Floor 1 — Whispering Reading Room",
-    objective: "Find the 3 Torn Pages and unlock the Archive Door",
+    name: "1. The Silent Witness",
+    objective: "Find the 3 Torn Pages and unlock the Archive Stairwell",
+    exitCondition: "Recover all 3 Torn Pages and solve the Archive Brass Cipher.",
+    progressionRequirements: {
+      requireClues: true,
+      requiredStationIds: []
+    },
+    transitionText: "Descended beneath the Reading Room into Chapter 2: The Forbidden Archives.",
     map: [
       "########################",
       "#L..C.O.BU....UB.O.C..L#",
@@ -115,23 +121,29 @@ const FLOOR_DEFS = [
   },
   {
     id: 1,
-    name: "Floor 2 — Sunken Study Wing",
-    objective: "Find the 3 Study Pages and unlock the Stairwell",
+    name: "2. The Forbidden Archives",
+    objective: "Power Conduit Switches, find 3 Study Pages, and unseal the Catacombs",
+    exitCondition: "Power Floodgate Conduit Switches and collect all 3 Folios.",
+    progressionRequirements: {
+      requireClues: true,
+      requiredStationIds: ["floor2_switches"]
+    },
+    transitionText: "Descended the flooded stairwell into Chapter 3: Below the Dead.",
     map: [
       "########################",
-      "#L..C.O.BU....UB.O.C..L#",
-      "#.BBBB.B.BBBBBB.B.BBBB.#",
-      "#...H..C...H....C..H...#",
-      "#.BBdBB.BBdBBdBB.BBdBB.#",
+      "#L..C.U.BB....BB.O..C.L#",
+      "#.BBB.B.B..SS..B.B.BBB.#",
+      "#...H.C.T......T.C.H...#",
+      "#.BdBB.BBdBBBBdBB.BBdB.#",
+      "#...C..X...CC...X..C...#",
+      "#..BBB.BBB.CC.BBB.BBB..#",
+      "#L.H...C...CC...C...H.D#",
+      "#..BBB.BBB.CC.BBB.BBB..#",
       "#...C..T...CC...X..C...#",
-      "#.BBB.SB.BBBBBB.BS.BBB.#",
-      "#L..H..C...K....C..H..D#",
-      "#.BBB.BB.BBBBBB.BB.BBB.#",
-      "#...C..X...CC...T..C...#",
-      "#.BBdBB.BBdBBdBB.BBdBB.#",
-      "#...H..C...H....C..H...#",
-      "#.BBBB.B.BBBBBB.B.BBBB.#",
-      "#L..C.UB......O.BU.C..L#",
+      "#.BdBB.BBdBBBBdBB.BBdB.#",
+      "#...H.C...K..H...C.H...#",
+      "#.BBB.B.B.BBBB.B.B.BBB.#",
+      "#L..C.O.BU....UB.C..L..#",
       "########################"
     ],
     playerSpawn: { col: 2, row: 7 },
@@ -165,20 +177,19 @@ const FLOOR_DEFS = [
           { col: 15, row: 9 },
           { col: 11, row: 9 },
           { col: 11, row: 5 },
-          { col: 17, row: 5 },
-          { col: 17, row: 9 }
+          { col: 15, row: 5 }
         ]
       }
     ],
-    door: { col: 22, row: 7, label: "Study Wing Stairwell" },
+    door: { col: 22, row: 7, label: "Catacomb Descent Gate" },
     clueIds: ["study_page_1", "study_page_2", "study_page_3"],
     lockedDoors: [
-      { col: 19, row: 4, keyId: "study_key", label: "Rusted Wing Door" }
+      { col: 20, row: 4, keyId: "study_key", label: "Rusted Archive Door" }
     ],
     puzzle: {
       id: "floor2_cipher",
       type: "cipher",
-      title: "Study Wing Cipher",
+      title: "Forbidden Archive Cipher",
       description: "Enter the 4-digit code compiled across the three Study Pages.",
       solution: [4, 2, 8, 6],
       hints: [
@@ -189,7 +200,7 @@ const FLOOR_DEFS = [
     puzzleStations: [
       {
         id: "floor2_locker",
-        col: 5,
+        col: 16,
         row: 1,
         type: "cipher",
         title: "Flooded Locker Combination",
@@ -205,7 +216,7 @@ const FLOOR_DEFS = [
       },
       {
         id: "floor2_switches",
-        col: 9,
+        col: 10,
         row: 7,
         type: "switches",
         title: "Floodgate Conduit Switches",
@@ -228,7 +239,7 @@ const FLOOR_DEFS = [
     ],
     items: [
       { id: "study_page_1", col: 3, row: 1, name: "Study Page I" },
-      { id: "study_page_2", col: 11, row: 13, name: "Study Page II" },
+      { id: "study_page_2", col: 11, row: 1, name: "Study Page II" },
       { id: "study_page_3", col: 21, row: 5, name: "Study Page III" },
       { id: "study_key", col: 6, row: 9, name: "Flooded Study Key" },
       { id: "book_crawler", col: 20, row: 9, name: "Sub-Stacks Bestiary" },
@@ -251,23 +262,29 @@ const FLOOR_DEFS = [
   },
   {
     id: 2,
-    name: "Floor 3 — Forbidden Archives",
-    objective: "Find the 2 Archive Folios and unlock the Vault Gate",
+    name: "3. Below the Dead",
+    objective: "Attune Nocturnal UV Mural, recover 2 Crypt Folios, and unseal the Sanctum",
+    exitCondition: "Attune the Nocturnal UV Mural and recover both Crypt Folios.",
+    progressionRequirements: {
+      requireClues: true,
+      requiredStationIds: ["floor3_symbols"]
+    },
+    transitionText: "Crossed the Ossuary threshold into Chapter 4: The Last Page.",
     map: [
       "########################",
-      "#L..C.UB...O......BU..L#",
-      "#.BBBB.B.BBBBBB.B.BBBB.#",
-      "#...H..C...T....C..H...#",
-      "#.BBdBB.BB.SB.BB.BBdBB.#",
-      "#...C..X...CC...X..C...#",
-      "#.BBB.BB.BB..BB.BB.BBB.#",
-      "#L..H..C...CC...C..H..D#",
-      "#.BBB.BB.BB..BB.BB.BBB.#",
-      "#...C..T...CC...T..C...#",
-      "#.BBdBB.BB.BS.BB.BBdBB.#",
+      "#L..C..O..B....B..U..C.#",
+      "#.BBBB.BB.B..B.BB.BBBB.#",
+      "#...H..C...H....C..H...#",
+      "#.BB.BBdBB.SS.BBdBB.BB.#",
+      "#..C...X...CC...T...C..#",
+      "#.BBB.BBB..BB..BBB.BBB.#",
+      "#L.H..C....CC....C..H.D#",
+      "#.BBB.BBB..BB..BBB.BBB.#",
+      "#..C...T...CC...X...C..#",
+      "#.BB.BBdBB.BB.BBdBB.BB.#",
       "#...H..C...K....C..H...#",
-      "#.BBBB.B.BBBBBB.B.BBBB.#",
-      "#L..C..O.BU..UB.O..C..L#",
+      "#.BBBB.BB.B..B.BB.BBBB.#",
+      "#L..C..U..B....B..O..C.#",
       "########################"
     ],
     playerSpawn: { col: 2, row: 7 },
@@ -305,16 +322,16 @@ const FLOOR_DEFS = [
         ]
       }
     ],
-    door: { col: 22, row: 7, label: "Obsidian Vault Gate" },
+    door: { col: 22, row: 7, label: "Ossuary Sanctum Gate" },
     clueIds: ["archive_page_1", "archive_page_2"],
     lockedDoors: [
-      { col: 19, row: 10, keyId: "forbidden_key", label: "Iron-Bound Archive Door" }
+      { col: 16, row: 10, keyId: "forbidden_key", label: "Ossuary Iron Door" }
     ],
     puzzle: {
       id: "floor3_cipher",
       type: "cipher",
-      title: "Forbidden Index Lock",
-      description: "Combine both Forbidden Archive Folios to unlock the Vault Gate.",
+      title: "Ossuary Index Lock",
+      description: "Combine both Crypt Archive Folios to unlock the Sanctum Gate.",
       solution: [6, 0, 5, 2],
       hints: [
         "Inspect Vault Ciphers I and II in your Satchel.",
@@ -365,9 +382,9 @@ const FLOOR_DEFS = [
     ],
     items: [
       { id: "archive_page_1", col: 12, row: 1, name: "Forbidden Folio I" },
-      { id: "archive_page_2", col: 20, row: 13, name: "Forbidden Folio II" },
+      { id: "archive_page_2", col: 12, row: 13, name: "Forbidden Folio II" },
       { id: "forbidden_key", col: 8, row: 9, name: "Forbidden Ward Key" },
-      { id: "book_student", col: 16, row: 11, name: "Forgotten Scholar Diary" },
+      { id: "book_student", col: 17, row: 11, name: "Forgotten Scholar Diary" },
       { id: "brass_bell", col: 14, row: 9, name: "Library Brass Bell" },
       { id: "battery_cell", col: 3, row: 13, name: "Battery Cell" },
       { id: "battery_cell", col: 11, row: 7, name: "Battery Cell" },
@@ -386,20 +403,26 @@ const FLOOR_DEFS = [
   },
   {
     id: 3,
-    name: "Floor 4 — The Obsidian Vault",
-    objective: "Find the Ashen Rune Tablet and unseal the Courtyard Exit",
+    name: "4. The Last Page",
+    objective: "Restore Keeper's Ward Circuit, find Ashen Rune Tablet, and escape",
+    exitCondition: "Power the Keeper's Ward Circuit, recover Ashen Rune Tablet, and break the Final Seal.",
+    progressionRequirements: {
+      requireClues: true,
+      requiredStationIds: ["floor4_switches"]
+    },
+    transitionText: "Stepped beyond the iron gates under the midnight rain.",
     map: [
       "########################",
       "#L..C.OB.......UB..C..L#",
       "#.BBBB.B.BBSBBB.B.BBBB.#",
       "#...H..C...H....C..H...#",
-      "#.BdBB.BBBB.BB.BBBBdBB.#",
+      "#.BdBB.BBdB..BdBB.BBdB.#",
       "#...C..T...C....X..C...#",
       "#.BBBB.BB.B..B.BB.BBBB.#",
       "#L..H..C....K...C..H..D#",
       "#.BBBB.BB.B..B.BB.BBBB.#",
       "#...C..X...C....T..C...#",
-      "#.BdBB.BBBB.BB.BBBB.BB.#",
+      "#.BdBB.BBdB..BdBB.BBdB.#",
       "#...H..C...H....C..H...#",
       "#.BBBB.B.BBSBBB.B.BBBB.#",
       "#L..C.UB...O....B..C..L#",
@@ -454,7 +477,7 @@ const FLOOR_DEFS = [
     door: { col: 22, row: 7, label: "Courtyard Exit Gate" },
     clueIds: ["rune_tablet"],
     lockedDoors: [
-      { col: 19, row: 4, keyId: "vault_key", label: "Keeper's Brass Gate" }
+      { col: 20, row: 4, keyId: "vault_key", label: "Keeper's Brass Gate" }
     ],
     puzzle: {
       id: "floor4_runes",
@@ -547,6 +570,41 @@ export class LevelManager {
 
   getFloorCount() {
     return this.floorDefs.length;
+  }
+
+  getLevelSummaries() {
+    return this.floorDefs.map((def, idx) => ({
+      index: idx,
+      id: def.id,
+      name: def.name,
+      objective: def.objective,
+      exitCondition: def.exitCondition,
+      enemyTypes: (def.enemies || []).map((e) => e.type),
+      puzzleCount: (def.puzzleStations?.length || 0) + 1
+    }));
+  }
+
+  checkExitRequirements(inventory) {
+    const def = this.currentDef || {};
+    const req = def.progressionRequirements || {};
+    const progress = this.getObjectiveProgress(inventory);
+    const missing = [];
+
+    if (req.requireClues && progress.clues.total > 0 && progress.clues.collected < progress.clues.total) {
+      missing.push(`Collect floor clues (${progress.clues.collected}/${progress.clues.total})`);
+    }
+    for (const stId of req.requiredStationIds || []) {
+      if (!this.solvedPuzzles.has(stId)) {
+        const st = this.puzzleStations.find((s) => s.id === stId);
+        missing.push(`Complete ${st ? st.title : stId}`);
+      }
+    }
+
+    return {
+      ready: missing.length === 0,
+      missing,
+      progress
+    };
   }
 
   registerFloor(def) {

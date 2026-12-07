@@ -44,6 +44,8 @@ export class UIManager {
     this.toastContainer = document.getElementById("toast-container");
 
     this.screenTitle = document.getElementById("screen-title");
+    this.screenLevels = document.getElementById("screen-levels");
+    this.levelsList = document.getElementById("levels-list");
     this.screenSettings = document.getElementById("screen-settings");
     this.screenInstructions = document.getElementById("screen-instructions");
     this.screenExit = document.getElementById("screen-exit");
@@ -91,6 +93,7 @@ export class UIManager {
 
   showTitle() {
     this.hud.classList.add("hidden");
+    if (this.screenLevels) this.screenLevels.classList.add("hidden");
     this.screenSettings.classList.add("hidden");
     this.screenInstructions.classList.add("hidden");
     this.screenExit.classList.add("hidden");
@@ -104,6 +107,59 @@ export class UIManager {
 
   setSettingsVisible(visible) {
     this.screenSettings.classList.toggle("hidden", !visible);
+  }
+
+  setLevelsVisible(visible) {
+    if (this.screenLevels) {
+      this.screenLevels.classList.toggle("hidden", !visible);
+    }
+  }
+
+  isLevelsVisible() {
+    return Boolean(this.screenLevels && !this.screenLevels.classList.contains("hidden"));
+  }
+
+  renderLevelSelect(levels, unlockedLevel, clearedLevels, onSelectLevel) {
+    if (!this.levelsList) return;
+    const enemyLabels = {
+      librarian: "Faceless Librarian",
+      crawler: "The Crawler",
+      student: "Forgotten Student",
+      keeper: "Archive Keeper"
+    };
+    this.levelsList.innerHTML = "";
+
+    for (const lvl of levels) {
+      const unlocked = lvl.index <= unlockedLevel;
+      const cleared = clearedLevels.includes(lvl.index);
+
+      const card = document.createElement("div");
+      card.className = "level-card " + (unlocked ? "unlocked" : "locked");
+
+      const statusClass = cleared ? "cleared" : unlocked ? "open" : "";
+      const statusText = cleared ? "Cleared" : unlocked ? "Unlocked" : "Locked";
+      const enemyNames = lvl.enemyTypes.map((t) => enemyLabels[t] || t).join(", ");
+
+      card.innerHTML = `
+        <div class="level-card-head">
+          <h3 class="level-card-title">${lvl.name}</h3>
+          <span class="level-status-badge ${statusClass}">${statusText}</span>
+        </div>
+        <p class="level-card-desc">${unlocked ? lvl.exitCondition : `Unlock sequentially by clearing Level ${lvl.index}.`}</p>
+        <div class="level-card-meta">${unlocked ? `Enemies: ${enemyNames} • Puzzles: ${lvl.puzzleCount}` : "Sealed Wing"}</div>
+      `;
+
+      const actionBtn = document.createElement("button");
+      actionBtn.type = "button";
+      actionBtn.className = unlocked ? "menu-btn gothic-btn primary small" : "menu-btn gothic-btn small dormant";
+      actionBtn.disabled = !unlocked;
+      actionBtn.textContent = unlocked ? "Enter Wing" : "Locked";
+      if (unlocked) {
+        actionBtn.addEventListener("click", () => onSelectLevel(lvl.index));
+      }
+      card.appendChild(actionBtn);
+      this.levelsList.appendChild(card);
+    }
   }
 
   isSettingsVisible() {

@@ -1,5 +1,6 @@
 const SAVE_KEY = "hunted_library_save_v1";
 const SETTINGS_KEY = "hunted_library_settings_v1";
+const PROGRESS_KEY = "hunted_library_progress_v1";
 
 const DEFAULT_SETTINGS = {
   muted: false,
@@ -75,5 +76,54 @@ export class SaveManager {
     } catch {
       return false;
     }
+  }
+
+  _loadProgress() {
+    try {
+      const raw = window.localStorage.getItem(PROGRESS_KEY);
+      if (!raw) return { unlockedLevel: 0, clearedLevels: [] };
+      const parsed = JSON.parse(raw);
+      return {
+        unlockedLevel: Math.max(0, Number(parsed?.unlockedLevel) || 0),
+        clearedLevels: Array.isArray(parsed?.clearedLevels) ? parsed.clearedLevels : []
+      };
+    } catch {
+      return { unlockedLevel: 0, clearedLevels: [] };
+    }
+  }
+
+  _saveProgress(progress) {
+    try {
+      window.localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  getUnlockedLevel() {
+    return this._loadProgress().unlockedLevel;
+  }
+
+  getClearedLevels() {
+    return this._loadProgress().clearedLevels;
+  }
+
+  markLevelCleared(floorIndex) {
+    const p = this._loadProgress();
+    if (!p.clearedLevels.includes(floorIndex)) {
+      p.clearedLevels.push(floorIndex);
+    }
+    this._saveProgress(p);
+  }
+
+  unlockNextLevel(completedIndex, maxFloorIndex = 3) {
+    const p = this._loadProgress();
+    const next = Math.min(maxFloorIndex, completedIndex + 1);
+    if (next > p.unlockedLevel) {
+      p.unlockedLevel = next;
+    }
+    this._saveProgress(p);
+    return p.unlockedLevel;
   }
 }
