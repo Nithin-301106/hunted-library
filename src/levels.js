@@ -11,7 +11,7 @@ const FLOOR_DEFS = [
       "#.BBBBB.B.BBBB.B.BBBBB.#",
       "#...H...C...T..C...H...#",
       "#.BB.BBBBB.CC.BBBBB.BB.#",
-      "#...C......CC......C...#",
+      "#...C.X....CC....X.C...#",
       "#..B.BB.BB.CC.BB.BB.B..#",
       "#L.C....H..CC..H....C.D#",
       "#..B.BB.BB.CC.BB.BB.B..#",
@@ -19,7 +19,7 @@ const FLOOR_DEFS = [
       "#.BB.BBBBB.CC.BBBBB.BB.#",
       "#...H...C...K..C...H...#",
       "#.BBBBB.B.BBBB.B.BBBBB.#",
-      "#L..C...C......C...C..L#",
+      "#L..C.X.C......C.X.C..L#",
       "########################"
     ],
     playerSpawn: { col: 2, row: 7 },
@@ -33,7 +33,7 @@ const FLOOR_DEFS = [
       { col: 5, row: 3 }
     ],
     ghostSpeed: { patrol: 76, chase: 132 },
-    door: { col: 23, row: 7, label: "Archive Door" },
+    door: { col: 22, row: 7, label: "Archive Door" },
     puzzle: {
       id: "floor1_cipher",
       type: "cipher",
@@ -71,11 +71,11 @@ const FLOOR_DEFS = [
       "#.BBBB.B.BBBBBB.B.BBBB.#",
       "#...H..C...H....C..H...#",
       "#.B.BB.BBBB.BB.BBBB.BB.#",
-      "#...C..T...C.......C...#",
+      "#...C..T...C....X..C...#",
       "#.BBBB.BB.B..B.BB.BBBB.#",
       "#L..H..C....K...C..H..D#",
       "#.BBBB.BB.B..B.BB.BBBB.#",
-      "#...C......C....T..C...#",
+      "#...C..X...C....T..C...#",
       "#.B.BB.BBBB.BB.BBBB.BB.#",
       "#...H..C...H....C..H...#",
       "#.BBBB.B.BBBBBB.B.BBBB.#",
@@ -93,7 +93,7 @@ const FLOOR_DEFS = [
       { col: 4, row: 5 }
     ],
     ghostSpeed: { patrol: 88, chase: 146 },
-    door: { col: 23, row: 7, label: "Courtyard Exit Gate" },
+    door: { col: 22, row: 7, label: "Courtyard Exit Gate" },
     puzzle: {
       id: "floor2_runes",
       type: "runes",
@@ -211,15 +211,15 @@ export class LevelManager {
 
   isSolid(col, row) {
     const t = this.getTile(col, row);
-    // Walls (#), bookshelves (B), reading tables (T), study cabinets (K), and locked doors (D)
-    if (t === "#" || t === "B" || t === "T" || t === "K") return true;
+    // Walls (#), bookshelves (B), abandoned desks (T), broken furniture (X), cabinets (K), locked doors (D)
+    if (t === "#" || t === "B" || t === "T" || t === "X" || t === "K") return true;
     if (t === "D" && !this.doorUnlocked) return true;
     return false;
   }
 
   isOpaque(col, row) {
     const t = this.getTile(col, row);
-    // Tall obstacles block light/LOS; low reading tables (T) allow light over them
+    // Tall obstacles block light/LOS; low desks (T) and broken furniture (X) allow light over them
     return t === "#" || t === "B" || t === "K" || (t === "D" && !this.doorUnlocked);
   }
 
@@ -335,79 +335,114 @@ export class LevelManager {
     };
   }
 
-  renderStatic(ctx) {
+  renderStatic(ctx, tilesetImg = null) {
+    const tileIndexMap = {
+      ".": 0,
+      L: 0,
+      C: 1,
+      "#": 2,
+      B: 3,
+      T: 4,
+      X: 5,
+      K: 6,
+      H: 7
+    };
+
+    if (tilesetImg) {
+      const prevSmooth = ctx.imageSmoothingEnabled;
+      ctx.imageSmoothingEnabled = false;
+      for (let r = 0; r < this.rows; r++) {
+        for (let c = 0; c < this.cols; c++) {
+          const ch = this.grid[r][c];
+          const x = c * TILE_SIZE;
+          const y = r * TILE_SIZE;
+          const tileIdx = ch === "D" ? (this.doorUnlocked ? 9 : 8) : (tileIndexMap[ch] ?? 0);
+
+          ctx.drawImage(tilesetImg, tileIdx * 16, 0, 16, 16, x, y, TILE_SIZE, TILE_SIZE);
+
+          // Cast subtle dark shadow downward from tall structures
+          if (ch === "#" || ch === "B" || ch === "K") {
+            ctx.fillStyle = "rgba(0, 0, 0, 0.34)";
+            ctx.fillRect(x, y + TILE_SIZE, TILE_SIZE, 6);
+          }
+        }
+      }
+      ctx.imageSmoothingEnabled = prevSmooth;
+      return;
+    }
+
     for (let r = 0; r < this.rows; r++) {
       for (let c = 0; c < this.cols; c++) {
         const ch = this.grid[r][c];
         const x = c * TILE_SIZE;
         const y = r * TILE_SIZE;
 
-        // Base wooden plank floor
-        ctx.fillStyle = (r + c) % 2 === 0 ? "#241c18" : "#211915";
+        // Decaying wooden plank floor fallback
+        ctx.fillStyle = (r + c) % 2 === 0 ? "#161114" : "#120e11";
         ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
-        ctx.strokeStyle = "rgba(0,0,0,0.22)";
+        ctx.strokeStyle = "rgba(0,0,0,0.45)";
         ctx.lineWidth = 1;
         ctx.strokeRect(x + 0.5, y + 0.5, TILE_SIZE - 1, TILE_SIZE - 1);
 
         if (ch === "C") {
-          ctx.fillStyle = "#481c22";
+          ctx.fillStyle = "#3a1016";
           ctx.fillRect(x + 4, y + 4, TILE_SIZE - 8, TILE_SIZE - 8);
-          ctx.strokeStyle = "rgba(214, 168, 90, 0.28)";
+          ctx.strokeStyle = "rgba(130, 120, 112, 0.28)";
           ctx.strokeRect(x + 6, y + 6, TILE_SIZE - 12, TILE_SIZE - 12);
         } else if (ch === "H") {
-          ctx.fillStyle = "#141a29";
+          ctx.fillStyle = "#0e121b";
           ctx.fillRect(x + 2, y + 2, TILE_SIZE - 4, TILE_SIZE - 4);
-          ctx.strokeStyle = "rgba(110, 155, 225, 0.55)";
+          ctx.strokeStyle = "rgba(92, 118, 152, 0.5)";
           ctx.lineWidth = 2;
           ctx.strokeRect(x + 4, y + 4, TILE_SIZE - 8, TILE_SIZE - 8);
-          ctx.fillStyle = "rgba(155, 195, 255, 0.35)";
+          ctx.fillStyle = "rgba(92, 118, 152, 0.35)";
           ctx.fillRect(x + 8, y + 8, 8, TILE_SIZE - 16);
           ctx.fillRect(x + TILE_SIZE - 16, y + 8, 8, TILE_SIZE - 16);
         } else if (ch === "#") {
-          ctx.fillStyle = "#16141d";
+          ctx.fillStyle = "#0e0b11";
           ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
-          ctx.fillStyle = "#24202e";
-          ctx.fillRect(x + 2, y + 2, TILE_SIZE - 4, TILE_SIZE - 8);
+          ctx.fillStyle = "#1c1721";
+          ctx.fillRect(x + 3, y + 3, TILE_SIZE - 6, TILE_SIZE - 10);
         } else if (ch === "B") {
-          ctx.fillStyle = "#3b2316";
+          ctx.fillStyle = "#241410";
           ctx.fillRect(x + 1, y + 1, TILE_SIZE - 2, TILE_SIZE - 2);
-          ctx.fillStyle = "#523220";
+          ctx.fillStyle = "#361f18";
           ctx.fillRect(x + 4, y + 4, TILE_SIZE - 8, TILE_SIZE - 10);
-          const colors = ["#7d2a2a", "#2e4f4f", "#8a6d3b", "#453759"];
+          const colors = ["#5e1620", "#2b363d", "#4f4230", "#3b2b3d"];
           for (let i = 0; i < 4; i++) {
             ctx.fillStyle = colors[(c + r + i) % colors.length];
             ctx.fillRect(x + 7 + i * 9, y + 7, 7, TILE_SIZE - 16);
           }
         } else if (ch === "T") {
-          // Oak Reading Table (furniture)
-          ctx.fillStyle = "#4d2f1d";
+          ctx.fillStyle = "#2d1a12";
           ctx.fillRect(x + 4, y + 6, TILE_SIZE - 8, TILE_SIZE - 12);
-          ctx.fillStyle = "#684129";
+          ctx.fillStyle = "#42281c";
           ctx.fillRect(x + 6, y + 8, TILE_SIZE - 12, TILE_SIZE - 18);
-          ctx.strokeStyle = "#2b190f";
-          ctx.lineWidth = 1.5;
-          ctx.strokeRect(x + 4, y + 6, TILE_SIZE - 8, TILE_SIZE - 12);
-          // Open ledger & inkwell on desk
-          ctx.fillStyle = "#dfd2b5";
+          ctx.fillStyle = "#b8ad96";
           ctx.fillRect(x + 13, y + 15, 14, 10);
           ctx.fillStyle = "#8a1c28";
           ctx.fillRect(x + 30, y + 17, 5, 5);
+        } else if (ch === "X") {
+          ctx.fillStyle = "#382117";
+          ctx.save();
+          ctx.translate(x + TILE_SIZE / 2, y + TILE_SIZE / 2);
+          ctx.rotate(0.45);
+          ctx.fillRect(-16, -5, 32, 10);
+          ctx.rotate(-1.0);
+          ctx.fillRect(-14, -4, 28, 8);
+          ctx.restore();
         } else if (ch === "K") {
-          // Tall Glass-Front Display Cabinet (furniture)
-          ctx.fillStyle = "#2b1d18";
+          ctx.fillStyle = "#1b1416";
           ctx.fillRect(x + 3, y + 2, TILE_SIZE - 6, TILE_SIZE - 4);
-          ctx.fillStyle = "#3c4b57";
+          ctx.fillStyle = "#2c363e";
           ctx.fillRect(x + 7, y + 6, TILE_SIZE - 14, TILE_SIZE - 14);
-          ctx.strokeStyle = "#8a6d45";
-          ctx.lineWidth = 1.5;
-          ctx.strokeRect(x + 6, y + 5, TILE_SIZE - 12, TILE_SIZE - 12);
         } else if (ch === "D") {
-          ctx.fillStyle = this.doorUnlocked ? "#224735" : "#4b261b";
+          ctx.fillStyle = this.doorUnlocked ? "#163326" : "#381218";
           ctx.fillRect(x + 2, y + 2, TILE_SIZE - 4, TILE_SIZE - 4);
-          ctx.strokeStyle = this.doorUnlocked ? "#7ee0a8" : "#d6a85a";
+          ctx.strokeStyle = this.doorUnlocked ? "#5ec996" : "#9e1e2c";
           ctx.lineWidth = 2;
           ctx.strokeRect(x + 4, y + 4, TILE_SIZE - 8, TILE_SIZE - 8);
-          ctx.fillStyle = this.doorUnlocked ? "#7ee0a8" : "#d6a85a";
+          ctx.fillStyle = this.doorUnlocked ? "#5ec996" : "#9e1e2c";
           ctx.beginPath();
           ctx.arc(x + TILE_SIZE / 2, y + TILE_SIZE / 2, 5, 0, Math.PI * 2);
           ctx.fill();
@@ -417,17 +452,21 @@ export class LevelManager {
   }
 
   renderDynamic(ctx, time, camera = null) {
-    // Flickering sconce flames
+    // Flickering blood-red gothic wall braziers
     for (const s of this.sconces) {
-      if (camera && !camera.isRectVisible(s.x - 16, s.y - 16, 32, 32, 16)) continue;
-      const pulse = 0.7 + Math.sin(time * 7 + s.x) * 0.15;
-      ctx.fillStyle = `rgba(235, 165, 65, ${0.35 * pulse})`;
+      if (camera && !camera.isRectVisible(s.x - 20, s.y - 20, 40, 40, 16)) continue;
+      const pulse = 0.72 + Math.sin(time * 8 + s.x) * 0.18;
+      ctx.fillStyle = `rgba(170, 20, 34, ${0.42 * pulse})`;
       ctx.beginPath();
-      ctx.arc(s.x, s.y, 12, 0, Math.PI * 2);
+      ctx.arc(s.x, s.y, 14, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = "#f4be5e";
+      ctx.fillStyle = "#e03444";
       ctx.beginPath();
-      ctx.arc(s.x, s.y, 4, 0, Math.PI * 2);
+      ctx.arc(s.x, s.y, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ff8f99";
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, 2, 0, Math.PI * 2);
       ctx.fill();
     }
 

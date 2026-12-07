@@ -368,7 +368,7 @@ export class GameplayScene {
     renderer.clear("#050408");
     renderer.beginWorld(this.camera);
 
-    renderer.drawCachedStaticLevel(this.level);
+    renderer.drawCachedStaticLevel(this.level, this.assets.getImage("tileset"));
     this.level.renderDynamic(renderer.ctx, this.sceneTime, this.camera);
 
     const playerSprite = this.assets.getImage("student");

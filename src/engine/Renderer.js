@@ -53,15 +53,15 @@ export class Renderer {
     this.staticCacheKey = "";
   }
 
-  drawCachedStaticLevel(level) {
-    const cacheKey = `${level.floorIndex}_${level.doorUnlocked ? 1 : 0}`;
+  drawCachedStaticLevel(level, tilesetImg = null) {
+    const cacheKey = `${level.floorIndex}_${level.doorUnlocked ? 1 : 0}_${tilesetImg ? 1 : 0}`;
     const worldW = level.getWorldWidth();
     const worldH = level.getWorldHeight();
 
     if (this.staticCacheKey !== cacheKey) {
       this.staticWorldCanvas.width = worldW;
       this.staticWorldCanvas.height = worldH;
-      level.renderStatic(this.staticWorldCtx);
+      level.renderStatic(this.staticWorldCtx, tilesetImg);
       this.staticCacheKey = cacheKey;
     }
 
@@ -166,6 +166,37 @@ export class Renderer {
     }
 
     this.ctx.drawImage(this.lightCanvas, 0, 0, this.viewWidth, this.viewHeight);
+
+    // Blood-red atmospheric sconce halos & eerie crimson haze
+    const ctx = this.ctx;
+    for (const s of level.sconces) {
+      if (!camera.isRectVisible(s.x - 115, s.y - 115, 230, 230, 10)) continue;
+      const sx = s.x - camX;
+      const sy = s.y - camY;
+      const r = 104 + Math.sin(elapsed * 6 + s.x) * 7;
+      const crimson = ctx.createRadialGradient(sx, sy, 4, sx, sy, r);
+      crimson.addColorStop(0, "rgba(175, 18, 32, 0.28)");
+      crimson.addColorStop(0.55, "rgba(96, 8, 18, 0.12)");
+      crimson.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = crimson;
+      ctx.beginPath();
+      ctx.arc(sx, sy, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Subtle blood-red edge vignette across the gothic halls
+    const edgeHaze = ctx.createRadialGradient(
+      this.viewWidth * 0.5,
+      this.viewHeight * 0.5,
+      Math.min(this.viewWidth, this.viewHeight) * 0.28,
+      this.viewWidth * 0.5,
+      this.viewHeight * 0.5,
+      Math.max(this.viewWidth, this.viewHeight) * 0.7
+    );
+    edgeHaze.addColorStop(0, "rgba(0, 0, 0, 0)");
+    edgeHaze.addColorStop(1, "rgba(64, 4, 12, 0.22)");
+    ctx.fillStyle = edgeHaze;
+    ctx.fillRect(0, 0, this.viewWidth, this.viewHeight);
 
     // Subtle warm halogen tint inside the flashlight cone
     if (conePoints && conePoints.length > 2) {

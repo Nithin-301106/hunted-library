@@ -113,6 +113,7 @@ class HuntedLibraryApp {
       {
         images: [
           { key: "student", url: "assets/characters/student-sheet.png" },
+          { key: "tileset", url: "assets/environments/gothic-tileset.png" },
           { key: "ghost", url: "assets/enemies/ghost.png" }
         ]
       },
