@@ -81,6 +81,11 @@ class HuntedLibraryApp {
         if (this.controls.consumeMute()) {
           this.toggleAudio();
         }
+        if (this.scenes.currentName === "title" && this.controls.consumePause()) {
+          this.ui.setSettingsVisible(false);
+          this.ui.setInstructionsVisible(false);
+          this.ui.setExitVisible(false);
+        }
         this.scenes.update(dt, ts);
       },
       onRender: (alpha, elapsed) => this.scenes.render(this.renderer, alpha, elapsed)

@@ -543,7 +543,8 @@ body {
 
 /* Terrifying Gothic Horror Main Menu */
 .gothic-menu-screen {
-  background: radial-gradient(circle at 50% 35%, rgba(46, 6, 12, 0.42) 0%, rgba(4, 3, 5, 0.92) 72%);
+  background: radial-gradient(circle at 50% 35%, rgba(46, 6, 12, 0.34) 0%, rgba(4, 3, 5, 0.72) 76%);
+  backdrop-filter: none;
   overflow: hidden;
   padding: max(10px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
     max(10px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
