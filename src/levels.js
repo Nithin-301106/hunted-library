@@ -1,4 +1,7 @@
-export const TILE_SIZE = 48;
+import { DEFAULT_TILE_SIZE, TILE_REGISTRY, TileMap } from "./engine/TileMap.js";
+
+export const TILE_SIZE = DEFAULT_TILE_SIZE;
+export { TILE_REGISTRY, TileMap };
 
 const FLOOR_DEFS = [
   {
@@ -122,12 +125,16 @@ const FLOOR_DEFS = [
 ];
 
 /**
- * Manages tilemaps, collision, raycasting, and level props across floors.
+ * Manages tilemaps, collision, raycasting, and level props across floors
+ * with reusable definition and JSON map-loading methods.
  */
 export class LevelManager {
   constructor() {
+    this.floorDefs = [...FLOOR_DEFS];
     this.floorIndex = 0;
-    this.currentDef = FLOOR_DEFS[0];
+    this.currentDef = this.floorDefs[0];
+    this.tileMap = new TileMap(TILE_SIZE);
+
     this.grid = [];
     this.rows = 0;
     this.cols = 0;
@@ -139,31 +146,43 @@ export class LevelManager {
   }
 
   getFloorCount() {
-    return FLOOR_DEFS.length;
+    return this.floorDefs.length;
+  }
+
+  registerFloor(def) {
+    TileMap.validateDefinition(def);
+    this.floorDefs.push(def);
+    return this.floorDefs.length - 1;
   }
 
   loadFloor(index, savedState = null) {
-    this.floorIndex = Math.max(0, Math.min(index, FLOOR_DEFS.length - 1));
-    this.currentDef = FLOOR_DEFS[this.floorIndex];
-    this.grid = this.currentDef.map.map((row) => row.split(""));
-    this.rows = this.grid.length;
-    this.cols = this.grid[0].length;
+    this.floorIndex = Math.max(0, Math.min(index, this.floorDefs.length - 1));
+    return this.loadDefinition(this.floorDefs[this.floorIndex], savedState, this.floorIndex);
+  }
 
-    this.sconces = [];
-    this.alcoves = [];
-    for (let r = 0; r < this.rows; r++) {
-      for (let c = 0; c < this.cols; c++) {
-        const ch = this.grid[r][c];
-        const center = this.tileToWorld(c, r);
-        if (ch === "L") this.sconces.push(center);
-        if (ch === "H") this.alcoves.push({ col: c, row: r, ...center });
-      }
-    }
+  async loadFloorFromURL(url, assetLoader = null, savedState = null, floorIndex = 0) {
+    const { def } = await TileMap.loadFromJSON(url, assetLoader, TILE_SIZE);
+    return this.loadDefinition(def, savedState, floorIndex);
+  }
+
+  loadDefinition(def, savedState = null, floorIndex = 0) {
+    TileMap.validateDefinition(def);
+    this.floorIndex = floorIndex;
+    this.currentDef = def;
+    const unlocked = Boolean(savedState?.doorUnlocked);
+
+    this.tileMap.load(def.map, unlocked);
+    this.grid = this.tileMap.grid;
+    this.rows = this.tileMap.rows;
+    this.cols = this.tileMap.cols;
+    this.sconces = this.tileMap.sconces;
+    this.alcoves = this.tileMap.alcoves;
+    this.doorUnlocked = unlocked;
 
     const collectedSet = new Set(savedState?.collectedItemKeys || []);
     const readSet = new Set(savedState?.readNoteIds || []);
 
-    this.items = this.currentDef.items.map((item, idx) => {
+    this.items = (def.items || []).map((item, idx) => {
       const key = `${this.floorIndex}_${item.id}_${idx}`;
       return {
         ...item,
@@ -173,153 +192,69 @@ export class LevelManager {
       };
     });
 
-    this.notes = this.currentDef.notes.map((note) => ({
+    this.notes = (def.notes || []).map((note) => ({
       ...note,
       ...this.tileToWorld(note.col, note.row),
       read: readSet.has(note.id)
     }));
-
-    this.doorUnlocked = Boolean(savedState?.doorUnlocked);
   }
 
   getWorldWidth() {
-    return this.cols * TILE_SIZE;
+    return this.tileMap.getWorldWidth();
   }
 
   getWorldHeight() {
-    return this.rows * TILE_SIZE;
+    return this.tileMap.getWorldHeight();
   }
 
   tileToWorld(col, row) {
-    return {
-      x: col * TILE_SIZE + TILE_SIZE / 2,
-      y: row * TILE_SIZE + TILE_SIZE / 2
-    };
+    return this.tileMap.tileToWorld(col, row);
   }
 
   worldToTile(x, y) {
-    return {
-      col: Math.floor(x / TILE_SIZE),
-      row: Math.floor(y / TILE_SIZE)
-    };
+    return this.tileMap.worldToTile(x, y);
   }
 
   getTile(col, row) {
-    if (row < 0 || row >= this.rows || col < 0 || col >= this.cols) return "#";
-    return this.grid[row][col];
+    return this.tileMap.getTile(col, row);
   }
 
   isSolid(col, row) {
-    const t = this.getTile(col, row);
-    // Walls (#), bookshelves (B), abandoned desks (T), broken furniture (X), cabinets (K), locked doors (D)
-    if (t === "#" || t === "B" || t === "T" || t === "X" || t === "K") return true;
-    if (t === "D" && !this.doorUnlocked) return true;
-    return false;
+    return this.tileMap.isSolid(col, row);
   }
 
   isOpaque(col, row) {
-    const t = this.getTile(col, row);
-    // Tall obstacles block light/LOS; low desks (T) and broken furniture (X) allow light over them
-    return t === "#" || t === "B" || t === "K" || (t === "D" && !this.doorUnlocked);
+    return this.tileMap.isOpaque(col, row);
   }
 
   isInsideAlcove(x, y) {
     const { col, row } = this.worldToTile(x, y);
-    return this.getTile(col, row) === "H";
+    return Boolean(this.tileMap.getTileMeta(col, row).hidingSpot);
+  }
+
+  checkRectCollision(x, y, width, height) {
+    return this.tileMap.checkRectCollision(x, y, width, height);
   }
 
   resolveCircleCollision(x, y, radius) {
-    let rx = Math.max(radius, Math.min(x, this.getWorldWidth() - radius));
-    let ry = Math.max(radius, Math.min(y, this.getWorldHeight() - radius));
-
-    // Two relaxation passes prevent corner snagging between adjacent solid tiles
-    for (let pass = 0; pass < 2; pass++) {
-      const minCol = Math.floor((rx - radius) / TILE_SIZE) - 1;
-      const maxCol = Math.floor((rx + radius) / TILE_SIZE) + 1;
-      const minRow = Math.floor((ry - radius) / TILE_SIZE) - 1;
-      const maxRow = Math.floor((ry + radius) / TILE_SIZE) + 1;
-
-      for (let r = minRow; r <= maxRow; r++) {
-        for (let c = minCol; c <= maxCol; c++) {
-          if (!this.isSolid(c, r)) continue;
-          const tileLeft = c * TILE_SIZE;
-          const tileTop = r * TILE_SIZE;
-          const closestX = Math.max(tileLeft, Math.min(rx, tileLeft + TILE_SIZE));
-          const closestY = Math.max(tileTop, Math.min(ry, tileTop + TILE_SIZE));
-          const dx = rx - closestX;
-          const dy = ry - closestY;
-          const distSq = dx * dx + dy * dy;
-
-          if (distSq < radius * radius) {
-            const dist = Math.sqrt(distSq);
-            if (dist > 0.0001) {
-              const overlap = radius - dist;
-              rx += (dx / dist) * overlap;
-              ry += (dy / dist) * overlap;
-            } else {
-              // Fallback push out if center is inside tile
-              rx += radius;
-            }
-          }
-        }
-      }
-    }
-
-    rx = Math.max(radius, Math.min(rx, this.getWorldWidth() - radius));
-    ry = Math.max(radius, Math.min(ry, this.getWorldHeight() - radius));
-    return { x: rx, y: ry };
+    return this.tileMap.resolveCircleCollision(x, y, radius);
   }
 
   moveCircle(x, y, dx, dy, radius) {
-    // Axis-separated sweep for smooth sliding along walls, bookshelves, doors, and furniture
-    const stepX = this.resolveCircleCollision(x + dx, y, radius);
-    const stepY = this.resolveCircleCollision(stepX.x, stepX.y + dy, radius);
-    return {
-      x: stepY.x,
-      y: stepY.y,
-      blockedX: Math.abs(stepX.x - (x + dx)) > 0.01,
-      blockedY: Math.abs(stepY.y - (stepX.y + dy)) > 0.01
-    };
+    return this.tileMap.moveCircle(x, y, dx, dy, radius);
   }
 
   hasLineOfSight(x1, y1, x2, y2) {
-    const dx = x2 - x1;
-    const dy = y2 - y1;
-    const dist = Math.hypot(dx, dy);
-    if (dist < 1) return true;
-    const step = 10;
-    const steps = Math.ceil(dist / step);
-    for (let i = 1; i < steps; i++) {
-      const t = i / steps;
-      const sx = x1 + dx * t;
-      const sy = y1 + dy * t;
-      const { col, row } = this.worldToTile(sx, sy);
-      if (this.isOpaque(col, row)) return false;
-    }
-    return true;
+    return this.tileMap.hasLineOfSight(x1, y1, x2, y2);
   }
 
   raycast(x1, y1, angle, maxDist) {
-    const step = 8;
-    const cos = Math.cos(angle);
-    const sin = Math.sin(angle);
-    for (let d = step; d <= maxDist; d += step) {
-      const px = x1 + cos * d;
-      const py = y1 + sin * d;
-      const { col, row } = this.worldToTile(px, py);
-      if (this.isOpaque(col, row)) {
-        return { x: px, y: py, dist: d };
-      }
-    }
-    return {
-      x: x1 + cos * maxDist,
-      y: y1 + sin * maxDist,
-      dist: maxDist
-    };
+    return this.tileMap.raycast(x1, y1, angle, maxDist);
   }
 
   unlockDoor() {
     this.doorUnlocked = true;
+    this.tileMap.doorUnlocked = true;
   }
 
   getDoorWorldPos() {
@@ -336,18 +271,6 @@ export class LevelManager {
   }
 
   renderStatic(ctx, tilesetImg = null) {
-    const tileIndexMap = {
-      ".": 0,
-      L: 0,
-      C: 1,
-      "#": 2,
-      B: 3,
-      T: 4,
-      X: 5,
-      K: 6,
-      H: 7
-    };
-
     if (tilesetImg) {
       const prevSmooth = ctx.imageSmoothingEnabled;
       ctx.imageSmoothingEnabled = false;
@@ -356,7 +279,10 @@ export class LevelManager {
           const ch = this.grid[r][c];
           const x = c * TILE_SIZE;
           const y = r * TILE_SIZE;
-          const tileIdx = ch === "D" ? (this.doorUnlocked ? 9 : 8) : (tileIndexMap[ch] ?? 0);
+          const meta = this.tileMap.getTileMeta(c, r);
+          const tileIdx = ch === "D"
+            ? (this.doorUnlocked ? meta.tileIndexOpen : meta.tileIndexLocked)
+            : (meta.tileIndex ?? 0);
 
           ctx.drawImage(tilesetImg, tileIdx * 16, 0, 16, 16, x, y, TILE_SIZE, TILE_SIZE);
 

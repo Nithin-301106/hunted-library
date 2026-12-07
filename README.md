@@ -24,6 +24,7 @@ hunted-library/
 │   │   ├── GameLoop.js     # Clamped delta-time loop, fixed physics step, FPS monitor
 │   │   ├── Camera.js       # Smooth 2D follow camera, clamping, shake, frustum culling
 │   │   ├── Renderer.js     # HiDPI Canvas renderer, static tile cache, lighting mask
+│   │   ├── TileMap.js      # Reusable tilemap, hitbox registry, collision, DDA raycaster
 │   │   ├── AssetLoader.js  # Async image/JSON/audio manifest loader with fallbacks
 │   │   └── SceneManager.js # Scene lifecycle registration and transitions
 │   ├── scenes/
