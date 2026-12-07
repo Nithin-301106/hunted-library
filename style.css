@@ -1,17 +1,20 @@
 :root {
-  --bg-void: #07060a;
-  --bg-panel: rgba(16, 14, 24, 0.92);
-  --bg-parchment: rgba(34, 27, 22, 0.96);
-  --border-subtle: rgba(186, 160, 120, 0.25);
-  --border-strong: rgba(214, 178, 118, 0.55);
-  --text-main: #ede6d8;
-  --text-muted: #a69b8d;
-  --accent-gold: #d6a85a;
-  --accent-crimson: #b8323c;
+  --bg-void: #040305;
+  --bg-panel: rgba(11, 9, 13, 0.94);
+  --bg-parchment: rgba(28, 22, 20, 0.96);
+  --border-subtle: rgba(122, 117, 112, 0.28);
+  --border-strong: rgba(138, 24, 38, 0.65);
+  --text-main: #d8d3cd;
+  --text-muted: #847e78;
+  --dirty-grey: #6b6661;
+  --dark-crimson: #6e101c;
+  --crimson-glow: #a81c2e;
+  --accent-gold: #c94652;
+  --accent-crimson: #a81c2e;
   --accent-sanity: #5f87c7;
   --accent-stamina: #58a674;
   --accent-battery: #e0b94b;
-  --shadow-deep: 0 18px 45px rgba(0, 0, 0, 0.85);
+  --shadow-deep: 0 20px 55px rgba(0, 0, 0, 0.92);
 }
 
 *,
@@ -536,6 +539,308 @@ body {
   font-size: 0.76rem;
   line-height: 1.6;
   color: var(--text-muted);
+}
+
+/* Terrifying Gothic Horror Main Menu */
+.gothic-menu-screen {
+  background: radial-gradient(circle at 50% 35%, rgba(46, 6, 12, 0.42) 0%, rgba(4, 3, 5, 0.92) 72%);
+  overflow: hidden;
+  padding: max(10px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+    max(10px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+
+.fog-layer {
+  position: absolute;
+  inset: -20% -40%;
+  pointer-events: none;
+  opacity: 0.36;
+  filter: blur(22px);
+}
+
+.fog-back {
+  background:
+    radial-gradient(ellipse 42% 28% at 25% 65%, rgba(110, 102, 97, 0.32), transparent 70%),
+    radial-gradient(ellipse 50% 34% at 72% 40%, rgba(92, 12, 22, 0.28), transparent 72%),
+    radial-gradient(ellipse 38% 30% at 50% 80%, rgba(90, 86, 82, 0.28), transparent 70%);
+  animation: fogDriftBack 24s ease-in-out infinite alternate;
+}
+
+.fog-front {
+  background:
+    radial-gradient(ellipse 46% 24% at 35% 75%, rgba(122, 117, 112, 0.28), transparent 68%),
+    radial-gradient(ellipse 40% 28% at 78% 68%, rgba(110, 16, 28, 0.26), transparent 70%);
+  animation: fogDriftFront 17s ease-in-out infinite alternate-reverse;
+}
+
+@keyframes fogDriftBack {
+  0% { transform: translate3d(-4%, 1%, 0) scale(1); }
+  100% { transform: translate3d(5%, -2%, 0) scale(1.06); }
+}
+
+@keyframes fogDriftFront {
+  0% { transform: translate3d(6%, -1%, 0) scale(1.04); }
+  100% { transform: translate3d(-6%, 2%, 0) scale(0.98); }
+}
+
+.gothic-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at center, transparent 35%, rgba(0, 0, 0, 0.88) 100%);
+}
+
+.gothic-menu-frame {
+  position: relative;
+  z-index: 2;
+  width: min(94vw, 720px);
+  max-height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow-y: auto;
+  touch-action: pan-y;
+  padding: clamp(14px, 3vh, 26px) clamp(16px, 3.4vw, 34px);
+  border-radius: 6px;
+  background: linear-gradient(180deg, rgba(14, 11, 14, 0.92), rgba(7, 6, 8, 0.95));
+  border: 1px solid rgba(110, 16, 28, 0.72);
+  box-shadow:
+    inset 0 0 42px rgba(78, 8, 16, 0.35),
+    0 22px 60px rgba(0, 0, 0, 0.95);
+  text-align: center;
+  animation: frameBreathe 5.5s ease-in-out infinite;
+}
+
+@keyframes frameBreathe {
+  0%, 100% {
+    border-color: rgba(110, 16, 28, 0.65);
+    box-shadow: inset 0 0 38px rgba(78, 8, 16, 0.3), 0 22px 60px rgba(0, 0, 0, 0.95);
+  }
+  50% {
+    border-color: rgba(168, 28, 46, 0.88);
+    box-shadow: inset 0 0 54px rgba(120, 14, 26, 0.45), 0 22px 60px rgba(0, 0, 0, 0.98);
+  }
+}
+
+.gothic-header .eyebrow {
+  color: var(--dirty-grey);
+  font-size: clamp(0.6rem, 1.4vh, 0.72rem);
+  letter-spacing: 0.24em;
+}
+
+.gothic-title {
+  position: relative;
+  display: inline-block;
+  margin: 2px 0 4px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(1.65rem, 5.4vh, 3.1rem);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #cfcac4;
+  text-shadow:
+    0 0 14px rgba(158, 24, 40, 0.85),
+    0 3px 10px rgba(0, 0, 0, 0.95);
+  animation: gothicTitleFlicker 6s infinite;
+}
+
+.gothic-title::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  color: rgba(168, 24, 40, 0.38);
+  pointer-events: none;
+  animation: titleGhostEcho 4.8s infinite;
+}
+
+@keyframes gothicTitleFlicker {
+  0%, 19%, 21%, 63%, 65%, 94%, 100% {
+    opacity: 1;
+    color: #d6d0c8;
+    text-shadow: 0 0 18px rgba(168, 28, 46, 0.88), 0 4px 12px #000;
+  }
+  20%, 64% {
+    opacity: 0.68;
+    color: #9c8f88;
+    text-shadow: 0 0 6px rgba(120, 12, 24, 0.45), 0 4px 10px #000;
+  }
+  95% {
+    opacity: 0.82;
+    text-shadow: 0 0 28px rgba(210, 32, 52, 0.95), 0 4px 12px #000;
+  }
+}
+
+@keyframes titleGhostEcho {
+  0%, 78%, 84%, 100% {
+    transform: translate(0, 0);
+    opacity: 0.15;
+  }
+  80% {
+    transform: translate(-2px, 1px);
+    opacity: 0.55;
+  }
+  82% {
+    transform: translate(2px, -1px);
+    opacity: 0.4;
+  }
+}
+
+.gothic-divider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 4px auto 6px;
+  width: min(75%, 360px);
+  color: var(--crimson-glow);
+  font-size: 0.85rem;
+}
+
+.gothic-divider::before,
+.gothic-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(168, 28, 46, 0.75), transparent);
+}
+
+.gothic-subtitle {
+  margin: 4px auto clamp(10px, 2.2vh, 18px);
+  max-width: 580px;
+  font-size: clamp(0.75rem, 1.8vh, 0.9rem);
+  line-height: 1.45;
+  color: #938c85;
+}
+
+.gothic-menu-nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: clamp(7px, 1.4vh, 11px);
+}
+
+.gothic-btn {
+  min-width: clamp(114px, 17vw, 152px);
+  min-height: 42px;
+  padding: clamp(8px, 1.5vh, 11px) clamp(12px, 2vw, 18px);
+  border-radius: 4px;
+  border: 1px solid rgba(110, 104, 98, 0.48);
+  background: linear-gradient(180deg, rgba(32, 29, 32, 0.92), rgba(16, 14, 17, 0.96));
+  color: #c8c2ba;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(0.78rem, 1.7vh, 0.9rem);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  transition: border-color 0.18s ease, background 0.18s ease, color 0.18s ease, transform 0.1s ease, box-shadow 0.18s ease;
+}
+
+.gothic-btn.small {
+  min-width: 88px;
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 0.76rem;
+}
+
+.gothic-btn:hover {
+  border-color: var(--crimson-glow);
+  background: linear-gradient(180deg, rgba(72, 16, 24, 0.92), rgba(28, 10, 14, 0.96));
+  color: #f0e8e2;
+  box-shadow: 0 0 16px rgba(158, 24, 40, 0.45);
+}
+
+.gothic-btn:active {
+  transform: scale(0.97);
+}
+
+.gothic-btn.primary {
+  border-color: #a81c2e;
+  background: linear-gradient(180deg, #6b0f1b, #3a070e);
+  color: #f2e9e4;
+  box-shadow: 0 0 14px rgba(138, 20, 34, 0.45);
+}
+
+.gothic-btn.primary:hover {
+  background: linear-gradient(180deg, #8a1625, #4d0a13);
+  box-shadow: 0 0 22px rgba(190, 32, 52, 0.65);
+}
+
+.gothic-btn.danger {
+  border-color: rgba(122, 34, 42, 0.65);
+  color: #b8787f;
+}
+
+.gothic-btn.dormant {
+  opacity: 0.62;
+  border-style: dashed;
+}
+
+.menu-status-msg {
+  min-height: 18px;
+  margin: 10px 0 0;
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  color: #c25560;
+}
+
+.gothic-panel {
+  border-radius: 6px;
+  border: 1px solid rgba(138, 24, 38, 0.65);
+  background: linear-gradient(180deg, rgba(16, 13, 16, 0.96), rgba(8, 7, 10, 0.98));
+  box-shadow: inset 0 0 32px rgba(78, 10, 18, 0.3), var(--shadow-deep);
+}
+
+.settings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: left;
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 10px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(110, 104, 98, 0.22);
+  font-size: 0.86rem;
+  color: var(--text-main);
+}
+
+.gothic-range {
+  width: 130px;
+  accent-color: var(--crimson-glow);
+}
+
+.instructions-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+  text-align: left;
+}
+
+.instruction-block {
+  padding: 10px 12px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.38);
+  border: 1px solid rgba(110, 16, 28, 0.42);
+}
+
+.instruction-block h3 {
+  margin: 0 0 5px;
+  font-family: Georgia, serif;
+  font-size: 0.88rem;
+  color: #cf5663;
+}
+
+.instruction-block p {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: #a8a19a;
+}
+
+.exit-heading {
+  margin: 0;
+  font-family: Georgia, serif;
+  color: #c84b58;
 }
 
 /* Inventory */

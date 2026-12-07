@@ -1,7 +1,15 @@
 const SAVE_KEY = "hunted_library_save_v1";
+const SETTINGS_KEY = "hunted_library_settings_v1";
+
+const DEFAULT_SETTINGS = {
+  muted: false,
+  volume: 0.7,
+  screenShake: true,
+  touchControls: true
+};
 
 /**
- * Handles saving and loading game progress in localStorage.
+ * Handles saving and loading game progress and user settings in localStorage.
  */
 export class SaveManager {
   hasSave() {
@@ -43,6 +51,28 @@ export class SaveManager {
       window.localStorage.removeItem(SAVE_KEY);
     } catch {
       // Ignore storage restrictions
+    }
+  }
+
+  loadSettings() {
+    try {
+      const raw = window.localStorage.getItem(SETTINGS_KEY);
+      if (!raw) return { ...DEFAULT_SETTINGS };
+      return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
+    } catch {
+      return { ...DEFAULT_SETTINGS };
+    }
+  }
+
+  saveSettings(settings) {
+    try {
+      window.localStorage.setItem(
+        SETTINGS_KEY,
+        JSON.stringify({ ...DEFAULT_SETTINGS, ...settings })
+      );
+      return true;
+    } catch {
+      return false;
     }
   }
 }

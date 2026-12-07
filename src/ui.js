@@ -22,10 +22,16 @@ export class UIManager {
     this.toastContainer = document.getElementById("toast-container");
 
     this.screenTitle = document.getElementById("screen-title");
+    this.screenSettings = document.getElementById("screen-settings");
+    this.screenInstructions = document.getElementById("screen-instructions");
+    this.screenExit = document.getElementById("screen-exit");
     this.screenPause = document.getElementById("screen-pause");
     this.screenInventory = document.getElementById("screen-inventory");
     this.screenNote = document.getElementById("screen-note");
     this.screenEnd = document.getElementById("screen-end");
+
+    this.touchControls = document.getElementById("touch-controls");
+    this.menuStatusMsg = document.getElementById("menu-status-msg");
 
     this.inventoryGrid = document.getElementById("inventory-grid");
     this.inventoryDetail = document.getElementById("inventory-detail");
@@ -39,21 +45,51 @@ export class UIManager {
     this.btnContinue = document.getElementById("btn-continue-game");
   }
 
-  setContinueVisible(visible) {
-    this.btnContinue.classList.toggle("hidden", !visible);
+  setContinueAvailable(available) {
+    this.btnContinue.classList.toggle("dormant", !available);
+    this.btnContinue.dataset.hasSave = available ? "1" : "0";
+  }
+
+  setMenuStatus(text) {
+    if (this.menuStatusMsg) {
+      this.menuStatusMsg.textContent = text;
+    }
+  }
+
+  setTouchControlsVisible(visible) {
+    this.touchControls.classList.toggle("hidden", !visible);
   }
 
   showTitle() {
     this.hud.classList.add("hidden");
+    this.screenSettings.classList.add("hidden");
+    this.screenInstructions.classList.add("hidden");
+    this.screenExit.classList.add("hidden");
     this.screenPause.classList.add("hidden");
     this.screenInventory.classList.add("hidden");
     this.screenNote.classList.add("hidden");
     this.screenEnd.classList.add("hidden");
     this.screenTitle.classList.remove("hidden");
+    this.setMenuStatus("");
+  }
+
+  setSettingsVisible(visible) {
+    this.screenSettings.classList.toggle("hidden", !visible);
+  }
+
+  setInstructionsVisible(visible) {
+    this.screenInstructions.classList.toggle("hidden", !visible);
+  }
+
+  setExitVisible(visible) {
+    this.screenExit.classList.toggle("hidden", !visible);
   }
 
   showHUD() {
     this.screenTitle.classList.add("hidden");
+    this.screenSettings.classList.add("hidden");
+    this.screenInstructions.classList.add("hidden");
+    this.screenExit.classList.add("hidden");
     this.screenPause.classList.add("hidden");
     this.screenInventory.classList.add("hidden");
     this.screenNote.classList.add("hidden");

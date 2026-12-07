@@ -15,6 +15,7 @@ export class Camera2D {
     this.shakeTimer = 0;
     this.shakeOffsetX = 0;
     this.shakeOffsetY = 0;
+    this.shakeEnabled = true;
   }
 
   setViewport(viewWidth, viewHeight) {
@@ -64,6 +65,7 @@ export class Camera2D {
   }
 
   shake(intensity = 6, duration = 0.25) {
+    if (!this.shakeEnabled) return;
     this.shakeIntensity = Math.max(this.shakeIntensity, intensity);
     this.shakeDuration = Math.max(this.shakeDuration, duration);
     this.shakeTimer = Math.max(this.shakeTimer, duration);

@@ -24,8 +24,11 @@ class HuntedLibraryApp {
     this.scenes = new SceneManager();
 
     this.saveManager = new SaveManager();
+    this.settings = this.saveManager.loadSettings();
     this.audio = new AudioEngine();
     this.ui = new UIManager();
+
+    this._applySettings();
 
     this.controls = new ControlsManager({
       joystickZone: document.getElementById("joystick-zone"),
@@ -109,18 +112,129 @@ class HuntedLibraryApp {
     );
   }
 
+  _applySettings() {
+    this.audio.setMuted(this.settings.muted);
+    this.audio.setVolume(this.settings.volume);
+    this.camera.shakeEnabled = this.settings.screenShake;
+    this.ui.setAudioLabel(this.settings.muted);
+    this.ui.setTouchControlsVisible(this.settings.touchControls);
+
+    const btnAudio = document.getElementById("btn-setting-audio");
+    const volumeSlider = document.getElementById("input-setting-volume");
+    const btnShake = document.getElementById("btn-setting-shake");
+    const btnTouch = document.getElementById("btn-setting-touch");
+
+    if (btnAudio) btnAudio.textContent = this.settings.muted ? "Off" : "On";
+    if (volumeSlider) volumeSlider.value = String(Math.round(this.settings.volume * 100));
+    if (btnShake) btnShake.textContent = this.settings.screenShake ? "On" : "Off";
+    if (btnTouch) btnTouch.textContent = this.settings.touchControls ? "Shown" : "Hidden";
+  }
+
   _bindUIEvents() {
     document.getElementById("btn-new-game").addEventListener("click", () => {
       this.audio.unlock();
+      this.audio.playClick();
       this.scenes.switchTo("gameplay", { continueSave: false });
     });
 
     document.getElementById("btn-continue-game").addEventListener("click", () => {
       this.audio.unlock();
+      this.audio.playClick();
+      if (!this.saveManager.hasSave()) {
+        this.ui.setMenuStatus("No cursed expedition saved yet. Choose Start Game.");
+        return;
+      }
       this.scenes.switchTo("gameplay", { continueSave: true });
     });
 
+    document.getElementById("btn-settings").addEventListener("click", () => {
+      this.audio.unlock();
+      this.audio.playClick();
+      this._applySettings();
+      this.ui.setSettingsVisible(true);
+    });
+    const closeSettings = () => {
+      this.audio.playClick();
+      this.ui.setSettingsVisible(false);
+    };
+    document.getElementById("btn-close-settings").addEventListener("click", closeSettings);
+    document.getElementById("btn-settings-done").addEventListener("click", closeSettings);
+
+    document.getElementById("btn-setting-audio").addEventListener("click", () => {
+      this.audio.unlock();
+      this.settings.muted = !this.settings.muted;
+      this.saveManager.saveSettings(this.settings);
+      this._applySettings();
+      this.audio.playClick();
+    });
+
+    document.getElementById("input-setting-volume").addEventListener("input", (e) => {
+      this.audio.unlock();
+      this.settings.volume = Number(e.target.value) / 100;
+      this.saveManager.saveSettings(this.settings);
+      this._applySettings();
+    });
+
+    document.getElementById("btn-setting-shake").addEventListener("click", () => {
+      this.audio.unlock();
+      this.audio.playClick();
+      this.settings.screenShake = !this.settings.screenShake;
+      this.saveManager.saveSettings(this.settings);
+      this._applySettings();
+    });
+
+    document.getElementById("btn-setting-touch").addEventListener("click", () => {
+      this.audio.unlock();
+      this.audio.playClick();
+      this.settings.touchControls = !this.settings.touchControls;
+      this.saveManager.saveSettings(this.settings);
+      this._applySettings();
+    });
+
+    document.getElementById("btn-clear-save").addEventListener("click", () => {
+      this.audio.unlock();
+      this.audio.playClick();
+      this.saveManager.clear();
+      this.ui.setContinueAvailable(false);
+      this.ui.setMenuStatus("Saved expedition erased.");
+    });
+
+    document.getElementById("btn-instructions").addEventListener("click", () => {
+      this.audio.unlock();
+      this.audio.playClick();
+      this.ui.setInstructionsVisible(true);
+    });
+    const closeInstructions = () => {
+      this.audio.playClick();
+      this.ui.setInstructionsVisible(false);
+    };
+    document.getElementById("btn-close-instructions").addEventListener("click", closeInstructions);
+    document.getElementById("btn-instructions-done").addEventListener("click", closeInstructions);
+
+    document.getElementById("btn-exit").addEventListener("click", () => {
+      this.audio.unlock();
+      this.audio.playClick();
+      this.audio.stopAmbient();
+      if (document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      }
+      try {
+        window.close();
+      } catch {
+        // Browsers block window.close() on user tabs; show atmospheric farewell screen
+      }
+      this.ui.setExitVisible(true);
+    });
+
+    document.getElementById("btn-exit-return").addEventListener("click", () => {
+      this.audio.unlock();
+      this.audio.playClick();
+      this.ui.setExitVisible(false);
+    });
+
     document.getElementById("btn-fullscreen").addEventListener("click", () => {
+      this.audio.unlock();
+      this.audio.playClick();
       const el = document.documentElement;
       if (!document.fullscreenElement && el.requestFullscreen) {
         el.requestFullscreen().catch(() => {});
@@ -186,8 +300,9 @@ class HuntedLibraryApp {
 
   toggleAudio() {
     this.audio.unlock();
-    const muted = this.audio.toggleMute();
-    this.ui.setAudioLabel(muted);
+    this.settings.muted = this.audio.toggleMute();
+    this.saveManager.saveSettings(this.settings);
+    this._applySettings();
   }
 }
 

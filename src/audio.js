@@ -6,6 +6,7 @@ export class AudioEngine {
     this.ctx = null;
     this.masterGain = null;
     this.muted = false;
+    this.volume = 0.7;
     this.ambientNodes = null;
     this.lastHeartbeat = 0;
     this.buffers = new Map();
@@ -17,7 +18,7 @@ export class AudioEngine {
       if (!AudioCtx) return;
       this.ctx = new AudioCtx();
       this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = this.muted ? 0 : 0.7;
+      this.masterGain.gain.value = this.muted ? 0 : this.volume;
       this.masterGain.connect(this.ctx.destination);
     }
     if (this.ctx.state === "suspended") {
@@ -29,12 +30,23 @@ export class AudioEngine {
     return this.muted;
   }
 
-  toggleMute() {
-    this.muted = !this.muted;
+  setMuted(muted) {
+    this.muted = Boolean(muted);
     if (this.masterGain && this.ctx) {
-      this.masterGain.gain.setTargetAtTime(this.muted ? 0 : 0.7, this.ctx.currentTime, 0.04);
+      this.masterGain.gain.setTargetAtTime(this.muted ? 0 : this.volume, this.ctx.currentTime, 0.04);
     }
     return this.muted;
+  }
+
+  setVolume(volume) {
+    this.volume = Math.max(0, Math.min(1, Number(volume)));
+    if (this.masterGain && this.ctx && !this.muted) {
+      this.masterGain.gain.setTargetAtTime(this.volume, this.ctx.currentTime, 0.04);
+    }
+  }
+
+  toggleMute() {
+    return this.setMuted(!this.muted);
   }
 
   async loadSound(name, url) {

@@ -104,25 +104,124 @@
       </div>
     </section>
 
-    <!-- Title Screen -->
-    <section id="screen-title" class="modal-screen">
-      <div class="panel title-panel">
-        <p class="eyebrow">ANDROID LANDSCAPE SURVIVAL HORROR</p>
-        <h1 class="game-title">HUNTED LIBRARY</h1>
-        <p class="subtitle">
-          Locked inside after midnight. Keep your beam steady, hide when the floorboards creak,
-          and piece together the forbidden cipher before the Pale Librarian finds you.
-        </p>
+    <!-- Gothic Horror Title Screen -->
+    <section id="screen-title" class="modal-screen gothic-menu-screen">
+      <div class="fog-layer fog-back" aria-hidden="true"></div>
+      <div class="fog-layer fog-front" aria-hidden="true"></div>
+      <div class="gothic-vignette" aria-hidden="true"></div>
 
-        <div class="menu-actions">
-          <button id="btn-new-game" class="menu-btn primary" type="button">Enter the Library</button>
-          <button id="btn-continue-game" class="menu-btn hidden" type="button">Continue Saved Run</button>
-          <button id="btn-fullscreen" class="menu-btn" type="button">Fullscreen Mode</button>
+      <div class="gothic-menu-frame">
+        <div class="gothic-header">
+          <p class="eyebrow">CURSED ARCHIVES &bull; EST. MDCCCXCIV</p>
+          <h1 class="game-title gothic-title" data-text="HUNTED LIBRARY">HUNTED LIBRARY</h1>
+          <div class="gothic-divider" aria-hidden="true"><span>&#10022;</span></div>
+          <p class="subtitle gothic-subtitle">
+            The doors lock at midnight. Guard your fading beam, slip into shadow when the stacks groan,
+            and break the forbidden cipher before the Pale Librarian claims your voice.
+          </p>
         </div>
 
-        <div class="controls-legend">
-          <div><strong>Touch (Android):</strong> Left Stick to Move &bull; LIGHT / RUN / ACT buttons</div>
-          <div><strong>Keyboard:</strong> WASD / Arrows to Move &bull; Shift Sprint &bull; F Flashlight &bull; E Interact &bull; I Bag</div>
+        <nav class="gothic-menu-nav" aria-label="Main Menu">
+          <button id="btn-new-game" class="menu-btn gothic-btn primary" type="button">
+            Start Game
+          </button>
+          <button id="btn-continue-game" class="menu-btn gothic-btn" type="button">
+            Continue Game
+          </button>
+          <button id="btn-settings" class="menu-btn gothic-btn" type="button">
+            Settings
+          </button>
+          <button id="btn-instructions" class="menu-btn gothic-btn" type="button">
+            Instructions
+          </button>
+          <button id="btn-exit" class="menu-btn gothic-btn danger" type="button">
+            Exit
+          </button>
+        </nav>
+
+        <p id="menu-status-msg" class="menu-status-msg" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <!-- Settings Modal -->
+    <section id="screen-settings" class="modal-screen hidden">
+      <div class="panel gothic-panel compact-panel">
+        <div class="panel-header">
+          <h2>Settings</h2>
+          <button id="btn-close-settings" class="close-btn" type="button">&times;</button>
+        </div>
+        <div class="settings-list">
+          <label class="setting-row">
+            <span>Audio</span>
+            <button id="btn-setting-audio" class="menu-btn gothic-btn small" type="button">On</button>
+          </label>
+          <label class="setting-row" for="input-setting-volume">
+            <span>Master Volume</span>
+            <input id="input-setting-volume" class="gothic-range" type="range" min="0" max="100" value="70" />
+          </label>
+          <label class="setting-row">
+            <span>Screen Shake</span>
+            <button id="btn-setting-shake" class="menu-btn gothic-btn small" type="button">On</button>
+          </label>
+          <label class="setting-row">
+            <span>Touch Controls</span>
+            <button id="btn-setting-touch" class="menu-btn gothic-btn small" type="button">Shown</button>
+          </label>
+          <label class="setting-row">
+            <span>Display</span>
+            <button id="btn-fullscreen" class="menu-btn gothic-btn small" type="button">Fullscreen</button>
+          </label>
+          <div class="setting-row">
+            <span>Saved Run</span>
+            <button id="btn-clear-save" class="menu-btn gothic-btn danger small" type="button">Erase Save</button>
+          </div>
+        </div>
+        <div class="menu-actions" style="margin-top: 14px;">
+          <button id="btn-settings-done" class="menu-btn gothic-btn primary" type="button">Back to Menu</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Instructions Modal -->
+    <section id="screen-instructions" class="modal-screen hidden">
+      <div class="panel gothic-panel wide-panel">
+        <div class="panel-header">
+          <h2>Instructions</h2>
+          <button id="btn-close-instructions" class="close-btn" type="button">&times;</button>
+        </div>
+        <div class="instructions-grid">
+          <div class="instruction-block">
+            <h3>Survive the Stacks</h3>
+            <p>Explore each darkened floor to find torn pages and relics. Use their clues to unlock the sealed doors while keeping your <strong>Sanity</strong> and <strong>Health</strong> intact.</p>
+          </div>
+          <div class="instruction-block">
+            <h3>Stealth &amp; The Pale Librarian</h3>
+            <p>She hunts by sight and sprinting footsteps. Step into <strong>blue-curtained alcoves</strong> and switch off your flashlight to vanish from her gaze.</p>
+          </div>
+          <div class="instruction-block">
+            <h3>Android Landscape Controls</h3>
+            <p>Use the <strong>left thumbstick</strong> to move. Tap <strong>LIGHT</strong> to toggle your beam, hold <strong>RUN</strong> to sprint, and tap <strong>ACT</strong> to collect items, read notes, or unlock doors.</p>
+          </div>
+          <div class="instruction-block">
+            <h3>Keyboard Controls</h3>
+            <p><strong>WASD / Arrows</strong> Move &bull; <strong>Shift</strong> Sprint &bull; <strong>F</strong> Flashlight &bull; <strong>E / Space</strong> Interact &bull; <strong>I</strong> Bag &bull; <strong>Esc</strong> Pause.</p>
+          </div>
+        </div>
+        <div class="menu-actions" style="margin-top: 14px;">
+          <button id="btn-instructions-done" class="menu-btn gothic-btn primary" type="button">Understood</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Exit / Farewell Screen -->
+    <section id="screen-exit" class="modal-screen hidden">
+      <div class="panel gothic-panel compact-panel">
+        <h2 class="exit-heading">The Iron Doors Close</h2>
+        <p class="subtitle gothic-subtitle">
+          You step back from the threshold into the dead of night. The whispers inside await your return.
+        </p>
+        <div class="menu-actions vertical">
+          <button id="btn-exit-return" class="menu-btn gothic-btn primary" type="button">Return to Main Menu</button>
         </div>
       </div>
     </section>
