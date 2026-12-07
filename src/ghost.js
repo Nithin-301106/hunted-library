@@ -5,8 +5,18 @@ export const GHOST_STATE = {
   SEARCH: "SEARCH"
 };
 
+const DIR_ROW = {
+  down: 0,
+  up: 1,
+  left: 2,
+  right: 3
+};
+
+const MOVE_SEQUENCE = [2, 0, 3, 0];
+
 /**
- * The Pale Librarian AI: patrols, investigates noise, chases on line-of-sight.
+ * The Faceless Librarian enemy: patrols the stacks, investigates noise,
+ * hunts on line-of-sight, and animates across 4 directions (idle & movement).
  */
 export class Ghost {
   constructor() {
@@ -14,7 +24,12 @@ export class Ghost {
     this.y = 0;
     this.radius = 15;
     this.angle = 0;
+    this.facing = "down";
     this.state = GHOST_STATE.PATROL;
+
+    this.animState = "idle";
+    this.animTimer = 0;
+    this.animFrame = 0;
 
     this.waypoints = [];
     this.waypointIndex = 0;
@@ -44,6 +59,10 @@ export class Ghost {
     this.state = GHOST_STATE.PATROL;
     this.stateTimer = 0;
     this.compromisedSpot = null;
+    this.facing = "down";
+    this.animState = "idle";
+    this.animTimer = 0;
+    this.animFrame = 0;
     this.patrolSpeed = def.ghostSpeed.patrol;
     this.chaseSpeed = def.ghostSpeed.chase;
   }
@@ -121,7 +140,8 @@ export class Ghost {
       }
     }
 
-    // Movement steering
+    // Movement steering & animation state
+    let isMovingNow = false;
     if (this.state !== GHOST_STATE.SEARCH) {
       if (this.state === GHOST_STATE.PATROL && this.waypoints.length > 0) {
         const wp = this.waypoints[this.waypointIndex];
@@ -149,6 +169,13 @@ export class Ghost {
         this.x = next.x;
         this.y = next.y;
         this.angle = Math.atan2(dy, dx);
+        isMovingNow = true;
+
+        if (Math.abs(dx) >= Math.abs(dy)) {
+          this.facing = dx >= 0 ? "right" : "left";
+        } else {
+          this.facing = dy >= 0 ? "down" : "up";
+        }
       }
 
       // Corner recovery if stuck
@@ -164,6 +191,32 @@ export class Ghost {
       } else {
         this.stuckTimer = 0;
       }
+    } else {
+      // Looking around during SEARCH idle state
+      const lookX = Math.cos(this.angle);
+      const lookY = Math.sin(this.angle);
+      if (Math.abs(lookX) >= Math.abs(lookY)) {
+        this.facing = lookX >= 0 ? "right" : "left";
+      } else {
+        this.facing = lookY >= 0 ? "down" : "up";
+      }
+    }
+
+    if (isMovingNow) {
+      if (this.animState !== "move") {
+        this.animState = "move";
+        this.animTimer = 0;
+      }
+      const fps = this.state === GHOST_STATE.CHASE ? 12 : this.state === GHOST_STATE.INVESTIGATE ? 8.5 : 6.5;
+      this.animTimer += dt * fps;
+      this.animFrame = MOVE_SEQUENCE[Math.floor(this.animTimer) % MOVE_SEQUENCE.length];
+    } else {
+      if (this.animState !== "idle") {
+        this.animState = "idle";
+        this.animTimer = 0;
+      }
+      this.animTimer += dt * 2.6;
+      this.animFrame = Math.floor(this.animTimer) % 2;
     }
 
     const spotCompromisedCatch = Boolean(
@@ -199,50 +252,50 @@ export class Ghost {
     }
   }
 
-  render(ctx, time, visible, spriteImg = null) {
+  render(ctx, time, visible, spriteSheet = null) {
     if (!visible) return;
-    const hover = Math.sin(time * 3.5) * 3;
+    const hover = Math.sin(time * 3.8) * 2.5;
     const chasing = this.state === GHOST_STATE.CHASE;
 
+    // Ground dark shadow beneath hovering gown
     ctx.save();
+    ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
+    ctx.beginPath();
+    ctx.ellipse(this.x, this.y + 13, 13, 5.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
     ctx.translate(this.x, this.y + hover);
 
-    // Eerie aura
-    const aura = ctx.createRadialGradient(0, 0, 4, 0, 0, 34);
-    aura.addColorStop(0, chasing ? "rgba(220, 45, 70, 0.45)" : "rgba(155, 190, 235, 0.3)");
+    // Chilling crimson/ash aura
+    const aura = ctx.createRadialGradient(0, 0, 4, 0, 0, chasing ? 38 : 30);
+    aura.addColorStop(0, chasing ? "rgba(195, 22, 42, 0.48)" : "rgba(120, 114, 110, 0.24)");
     aura.addColorStop(1, "rgba(0, 0, 0, 0)");
     ctx.fillStyle = aura;
     ctx.beginPath();
-    ctx.arc(0, 0, 34, 0, Math.PI * 2);
+    ctx.arc(0, 0, chasing ? 38 : 30, 0, Math.PI * 2);
     ctx.fill();
 
-    if (spriteImg) {
-      ctx.drawImage(spriteImg, -18, -18, 36, 36);
+    if (spriteSheet) {
+      const row = DIR_ROW[this.facing] ?? 0;
+      const col = this.animFrame;
+      const prevSmooth = ctx.imageSmoothingEnabled;
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(spriteSheet, col * 16, row * 16, 16, 16, -20, -24, 40, 40);
+      ctx.imageSmoothingEnabled = prevSmooth;
       ctx.restore();
       return;
     }
 
-    // Spectral cloak
-    ctx.fillStyle = chasing ? "rgba(210, 175, 185, 0.88)" : "rgba(198, 214, 232, 0.72)";
-    ctx.beginPath();
-    ctx.arc(0, -3, 13, Math.PI, 0);
-    ctx.lineTo(13, 14);
-    ctx.lineTo(5, 10);
-    ctx.lineTo(0, 15);
-    ctx.lineTo(-6, 10);
-    ctx.lineTo(-13, 14);
-    ctx.closePath();
-    ctx.fill();
-
-    // Glowing eyes facing movement direction
-    const eyeOffsetX = Math.cos(this.angle) * 4;
-    const eyeOffsetY = Math.sin(this.angle) * 2 - 3;
-    ctx.fillStyle = chasing ? "#ff3b52" : "#aee6ff";
-    ctx.beginPath();
-    ctx.arc(eyeOffsetX - 3, eyeOffsetY, 2.2, 0, Math.PI * 2);
-    ctx.arc(eyeOffsetX + 3, eyeOffsetY, 2.2, 0, Math.PI * 2);
-    ctx.fill();
-
+    // Faceless Librarian pixel-art fallback silhouette
+    const bob = this.animState === "idle" ? this.animFrame : (this.animFrame >= 2 ? -1 : 0);
+    ctx.fillStyle = "#181218";
+    ctx.fillRect(-10, -4 + bob, 20, 18);
+    ctx.fillStyle = "#76101c";
+    ctx.fillRect(-4, -2 + bob, 8, 10);
+    ctx.fillStyle = "#d6cec6";
+    ctx.fillRect(-6, -16 + bob, 12, 11);
+    ctx.fillStyle = "#1c161e";
+    ctx.fillRect(-7, -19 + bob, 14, 5);
     ctx.restore();
   }
 }

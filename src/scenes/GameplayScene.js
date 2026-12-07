@@ -509,8 +509,8 @@ export class GameplayScene {
     const ghostVisible =
       this.ghostDistance < 120 ||
       this.level.hasLineOfSight(this.player.x, this.player.y, this.ghost.x, this.ghost.y);
-    const ghostSprite = this.assets.getImage("ghost");
-    this.ghost.render(renderer.ctx, this.sceneTime, ghostVisible, ghostSprite);
+    const librarianSprite = this.assets.getImage("librarian");
+    this.ghost.render(renderer.ctx, this.sceneTime, ghostVisible, librarianSprite);
 
     this.atmosphere.renderWorldShadowsAndDust(renderer.ctx, this.camera, this.sceneTime);
 
