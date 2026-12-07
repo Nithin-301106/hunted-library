@@ -176,13 +176,13 @@ export class UIManager {
     this.fearOverlay.classList.toggle("danger", inDanger || player.health <= 30);
   }
 
-  renderInventory(inventory, onUseItem) {
+  renderInventory(inventory, onUseItem, onDropItem = null) {
     const items = inventory.getAll();
     this.inventoryGrid.innerHTML = "";
 
     if (items.length === 0) {
       this.inventoryGrid.innerHTML = `<div class="muted">Your satchel is empty.</div>`;
-      this.inventoryDetail.textContent = "Search bookshelves and desks for pages and battery cells.";
+      this.inventoryDetail.textContent = "Search bookshelves, cupboards, and desks for pages, bells, and battery cells.";
       return;
     }
 
@@ -193,6 +193,11 @@ export class UIManager {
       text.textContent = `${item.name}: ${item.description}`;
       this.inventoryDetail.appendChild(text);
 
+      const btnWrap = document.createElement("div");
+      btnWrap.style.display = "flex";
+      btnWrap.style.gap = "8px";
+      btnWrap.style.flexShrink = "0";
+
       if (item.usable) {
         const useBtn = document.createElement("button");
         useBtn.type = "button";
@@ -200,9 +205,24 @@ export class UIManager {
         useBtn.textContent = "Use";
         useBtn.addEventListener("click", () => {
           onUseItem(item.id);
-          this.renderInventory(inventory, onUseItem);
+          this.renderInventory(inventory, onUseItem, onDropItem);
         });
-        this.inventoryDetail.appendChild(useBtn);
+        btnWrap.appendChild(useBtn);
+      }
+
+      if (onDropItem && item.droppable !== false) {
+        const dropBtn = document.createElement("button");
+        dropBtn.type = "button";
+        dropBtn.className = "menu-btn gothic-btn small";
+        dropBtn.textContent = "Drop";
+        dropBtn.addEventListener("click", () => {
+          onDropItem(item.id);
+        });
+        btnWrap.appendChild(dropBtn);
+      }
+
+      if (btnWrap.children.length > 0) {
+        this.inventoryDetail.appendChild(btnWrap);
       }
     };
 

@@ -48,6 +48,7 @@ const FLOOR_DEFS = [
       { id: "torn_page_1", col: 3, row: 1, name: "Torn Page I" },
       { id: "torn_page_2", col: 12, row: 5, name: "Torn Page II" },
       { id: "torn_page_3", col: 20, row: 13, name: "Torn Page III" },
+      { id: "brass_bell", col: 7, row: 3, name: "Library Brass Bell" },
       { id: "battery_cell", col: 2, row: 13, name: "Battery Cell" },
       { id: "battery_cell", col: 11, row: 9, name: "Battery Cell" },
       { id: "battery_cell", col: 21, row: 1, name: "Battery Cell" }
@@ -106,6 +107,7 @@ const FLOOR_DEFS = [
     },
     items: [
       { id: "rune_tablet", col: 12, row: 1, name: "Ashen Rune Tablet" },
+      { id: "brass_bell", col: 16, row: 11, name: "Library Brass Bell" },
       { id: "battery_cell", col: 3, row: 13, name: "Battery Cell" },
       { id: "battery_cell", col: 14, row: 13, name: "Battery Cell" },
       { id: "battery_cell", col: 20, row: 1, name: "Battery Cell" }
@@ -144,6 +146,7 @@ export class LevelManager {
     this.notes = [];
     this.doorUnlocked = false;
     this.searchedTiles = new Set();
+    this.soundRipples = [];
     this.staticVersion = 0;
   }
 
@@ -181,6 +184,7 @@ export class LevelManager {
     this.alcoves = this.tileMap.alcoves;
     this.doorUnlocked = unlocked;
     this.searchedTiles = new Set(savedState?.searchedTileKeys || []);
+    this.soundRipples = [];
     this.staticVersion++;
 
     const collectedSet = new Set(savedState?.collectedItemKeys || []);
@@ -195,6 +199,12 @@ export class LevelManager {
         collected: collectedSet.has(key)
       };
     });
+
+    if (Array.isArray(savedState?.droppedItems)) {
+      for (const dropped of savedState.droppedItems) {
+        this.items.push({ ...dropped, collected: false });
+      }
+    }
 
     this.notes = (def.notes || []).map((note) => ({
       ...note,
@@ -280,6 +290,44 @@ export class LevelManager {
     this.searchedTiles.add(`${col},${row}`);
   }
 
+  dropItemOnFloor(itemId, name, x, y) {
+    const tile = this.worldToTile(x, y);
+    this.items.push({
+      id: itemId,
+      name,
+      col: tile.col,
+      row: tile.row,
+      x,
+      y,
+      key: `dropped_${itemId}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      dropped: true,
+      collected: false
+    });
+  }
+
+  addSoundRipple(x, y, maxRadius = 110, color = "224, 152, 86") {
+    this.soundRipples.push({
+      x,
+      y,
+      radius: 8,
+      maxRadius,
+      speed: maxRadius * 2.1,
+      alpha: 0.72,
+      color
+    });
+  }
+
+  updateSoundRipples(dt) {
+    for (let i = this.soundRipples.length - 1; i >= 0; i--) {
+      const r = this.soundRipples[i];
+      r.radius += r.speed * dt;
+      r.alpha = Math.max(0, 0.72 * (1 - r.radius / r.maxRadius));
+      if (r.radius >= r.maxRadius || r.alpha <= 0.02) {
+        this.soundRipples.splice(i, 1);
+      }
+    }
+  }
+
   findNearbyInteractiveTile(x, y, maxDist = 48, allowedTypes = ["d", "S", "U", "B"]) {
     const center = this.worldToTile(x, y);
     let best = null;
@@ -334,7 +382,8 @@ export class LevelManager {
       doorUnlocked: this.doorUnlocked,
       openTileKeys: Array.from(this.tileMap.openTiles),
       searchedTileKeys: Array.from(this.searchedTiles),
-      collectedItemKeys: this.items.filter((i) => i.collected).map((i) => i.key),
+      collectedItemKeys: this.items.filter((i) => i.collected && !i.dropped).map((i) => i.key),
+      droppedItems: this.items.filter((i) => i.dropped && !i.collected),
       readNoteIds: this.notes.filter((n) => n.read).map((n) => n.id)
     };
   }
@@ -514,6 +563,17 @@ export class LevelManager {
         ctx.fillRect(-6, -8, 12, 16);
         ctx.fillStyle = "#ffffff";
         ctx.fillRect(-3, -11, 6, 3);
+      } else if (item.id === "brass_bell") {
+        ctx.fillStyle = "#c99a44";
+        ctx.beginPath();
+        ctx.arc(0, -1, 7, Math.PI, 0);
+        ctx.lineTo(9, 7);
+        ctx.lineTo(-9, 7);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#f2d68a";
+        ctx.fillRect(-2, -9, 4, 3);
+        ctx.fillRect(-2, 7, 4, 2);
       } else if (item.id === "rune_tablet") {
         ctx.fillStyle = "#7a8da6";
         ctx.fillRect(-8, -10, 16, 20);
@@ -541,6 +601,17 @@ export class LevelManager {
       ctx.strokeStyle = "#a87938";
       ctx.lineWidth = 1.5;
       ctx.strokeRect(-7, -6, 14, 12);
+      ctx.restore();
+    }
+
+    // Sound ripples from doors, dropped objects, and footsteps
+    for (const r of this.soundRipples) {
+      ctx.save();
+      ctx.strokeStyle = `rgba(${r.color}, ${r.alpha.toFixed(2)})`;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, r.radius, 0, Math.PI * 2);
+      ctx.stroke();
       ctx.restore();
     }
   }

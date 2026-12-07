@@ -215,6 +215,16 @@ export class AudioEngine {
     this._tone({ type: "triangle", freq: 520, endFreq: 780, duration: 0.25, gain: 0.14, delay: 0.12 });
   }
 
+  playDoorCreak() {
+    this._tone({ type: "sawtooth", freq: 190, endFreq: 135, duration: 0.24, gain: 0.14 });
+    this._tone({ type: "triangle", freq: 145, endFreq: 95, duration: 0.2, gain: 0.1, delay: 0.08 });
+  }
+
+  playObjectDrop() {
+    this._tone({ type: "triangle", freq: 740, endFreq: 480, duration: 0.14, gain: 0.2 });
+    this._tone({ type: "sine", freq: 1120, endFreq: 680, duration: 0.22, gain: 0.14, delay: 0.05 });
+  }
+
   playGhostAlert() {
     this._tone({ type: "sawtooth", freq: 210, endFreq: 620, duration: 0.45, gain: 0.22 });
     this._tone({ type: "sine", freq: 880, endFreq: 310, duration: 0.55, gain: 0.14, delay: 0.06 });

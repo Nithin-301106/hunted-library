@@ -1,7 +1,7 @@
 import { LevelManager, TILE_SIZE } from "../levels.js";
 import { Player } from "../player.js";
 import { Ghost, GHOST_STATE } from "../ghost.js";
-import { InventorySystem } from "../inventory.js";
+import { InventorySystem, ITEM_CATALOG } from "../inventory.js";
 import { AtmosphereFX } from "../engine/AtmosphereFX.js";
 
 const PLAY_STATE = {
@@ -141,7 +141,11 @@ export class GameplayScene {
   openInventory() {
     if (this.playState !== PLAY_STATE.RUNNING) return;
     this.playState = PLAY_STATE.MODAL;
-    this.ui.renderInventory(this.inventory, (itemId) => this._useInventoryItem(itemId));
+    this.ui.renderInventory(
+      this.inventory,
+      (itemId) => this._useInventoryItem(itemId),
+      (itemId) => this._dropInventoryItem(itemId)
+    );
     this.ui.setInventoryVisible(true);
   }
 
@@ -150,6 +154,15 @@ export class GameplayScene {
     this.ui.setInventoryVisible(false);
     this.playState = PLAY_STATE.RUNNING;
     this.controls.resetTransient();
+  }
+
+  emitNoise(x, y, radius, label = "suspicious sound", color = "224, 152, 86") {
+    this.level.addSoundRipple(x, y, Math.min(135, radius * 0.4), color);
+    const heard = this.ghost.hearSound({ x, y, radius, label }, this.level);
+    if (heard) {
+      this.ui.toast(`She heard the ${label} and is investigating!`);
+    }
+    return heard;
   }
 
   _useInventoryItem(itemId) {
@@ -163,6 +176,22 @@ export class GameplayScene {
       this.audio.playPickup();
       this.ui.toast("Replaced battery cell (+45% BAT).");
     }
+  }
+
+  _dropInventoryItem(itemId) {
+    if (!this.inventory.hasItem(itemId)) return;
+    const def = ITEM_CATALOG[itemId];
+    if (!def) return;
+
+    this.inventory.removeItem(itemId, 1);
+    this.level.dropItemOnFloor(itemId, def.name, this.player.x, this.player.y);
+    this.audio.playObjectDrop();
+    this.closeInventory();
+
+    const noiseRadius = itemId === "brass_bell" ? 360 : 320;
+    this.ui.toast(`Dropped ${def.name} — loud clatter echoed!`);
+    this.emitNoise(this.player.x, this.player.y, noiseRadius, `clatter of the ${def.name}`, "240, 190, 92");
+    this.saveProgress();
   }
 
   _findNearbyInteractable() {
@@ -268,20 +297,22 @@ export class GameplayScene {
     } else if (interactable.type === "hide_spot") {
       this._toggleHiding();
     } else if (interactable.type === "interior_door") {
-      const { col, row } = interactable.target;
+      const { col, row, x, y } = interactable.target;
       const opened = this.level.toggleTileOpen(col, row);
-      this.audio.playDoorUnlock();
-      this.ui.toast(opened ? "Door opened." : "Door shut — line of sight blocked.");
+      this.audio.playDoorCreak();
+      this.ui.toast(opened ? "Door creaked open." : "Door shut — line of sight blocked.");
+      this.emitNoise(x, y, 285, "door creaking", "214, 128, 86");
       this.saveProgress();
     } else if (interactable.type === "secret_passage") {
-      const { col, row } = interactable.target;
+      const { col, row, x, y } = interactable.target;
       const opened = this.level.toggleTileOpen(col, row);
       this.audio.playPuzzleSuccess();
       this.camera.shake(2.4, 0.25);
       this.ui.toast(opened ? "A hidden passage grinds open!" : "The false bookcase slides shut.");
+      this.emitNoise(x, y, 340, "grinding bookcase", "210, 72, 82");
       this.saveProgress();
     } else if (interactable.type === "cupboard") {
-      const { col, row } = interactable.target;
+      const { col, row, x, y } = interactable.target;
       if (this.level.isSearched(col, row)) {
         this.audio.playClick();
         this.ui.toast("Nothing else inside the cupboard.");
@@ -297,6 +328,7 @@ export class GameplayScene {
         this.audio.playPage();
         this.ui.toast("Found calming lavender salts (+18% SAN).");
       }
+      this.emitNoise(x, y, 210, "cupboard rattling", "186, 152, 112");
       this.saveProgress();
     } else if (interactable.type === "bookshelf") {
       const { col, row } = interactable.target;
@@ -394,6 +426,7 @@ export class GameplayScene {
       }
     }
 
+    this.level.updateSoundRipples(fixedDt);
     this.player.update(fixedDt, this.controls, this.level, this.audio, this.ghostDistance);
     if (prevBat > 20 && this.player.battery <= 20) {
       this.ui.toast("Flashlight battery low (20%)!");

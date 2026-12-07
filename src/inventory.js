@@ -3,31 +3,43 @@ export const ITEM_CATALOG = {
     id: "battery_cell",
     name: "Battery Cell",
     description: "Restores 45% flashlight battery when used.",
-    usable: true
+    usable: true,
+    droppable: true
+  },
+  brass_bell: {
+    id: "brass_bell",
+    name: "Library Brass Bell",
+    description: "Drop from Bag to make a loud metallic clatter (350px) and lure enemies to its location.",
+    usable: false,
+    droppable: true
   },
   torn_page_1: {
     id: "torn_page_1",
     name: "Torn Page I",
     description: "First digit of the Archive Lock: 'THREE candles burned before the altar.' (Digit 1 = 3)",
-    usable: false
+    usable: false,
+    droppable: true
   },
   torn_page_2: {
     id: "torn_page_2",
     name: "Torn Page II",
     description: "Middle digits of the Archive Lock: 'SEVEN bells tolled, then ONE bell cracked.' (Digits 2-3 = 7, 1)",
-    usable: false
+    usable: false,
+    droppable: true
   },
   torn_page_3: {
     id: "torn_page_3",
     name: "Torn Page III",
     description: "Final digit of the Archive Lock: 'NINE steps lead beneath the choir.' (Digit 4 = 9)",
-    usable: false
+    usable: false,
+    droppable: true
   },
   rune_tablet: {
     id: "rune_tablet",
     name: "Ashen Rune Tablet",
     description: "Inscribed order for the Exit Seal: IGNIS -> UMBRA -> AQUA -> AETHER.",
-    usable: false
+    usable: false,
+    droppable: true
   }
 };
 

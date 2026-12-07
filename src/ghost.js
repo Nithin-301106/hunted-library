@@ -96,6 +96,24 @@ export class Ghost {
     }
   }
 
+  hearSound(soundEvent, level) {
+    if (!soundEvent || this.state === GHOST_STATE.CHASE) return false;
+    const dist = Math.hypot(soundEvent.x - this.x, soundEvent.y - this.y);
+    if (dist > soundEvent.radius) return false;
+
+    this.state = GHOST_STATE.INVESTIGATE;
+    this.targetX = soundEvent.x;
+    this.targetY = soundEvent.y;
+    this.lastKnownPos = { x: soundEvent.x, y: soundEvent.y, vx: 0, vy: 0, valid: true };
+    this.stateTimer = 5.4;
+    this.patrolPauseTimer = 0;
+    this.pathRecalcTimer = 0;
+    if (level) {
+      this._buildPath(level, soundEvent.x, soundEvent.y);
+    }
+    return true;
+  }
+
   _angleDiff(a, b) {
     let diff = a - b;
     while (diff > Math.PI) diff -= Math.PI * 2;
