@@ -79,7 +79,7 @@ export class TileMap {
     }
     if (!def) throw new Error(`Could not load map definition from ${url}`);
     TileMap.validateDefinition(def);
-    const map = new TileMap(tileSize);
+    const map = new TileMap(def.tileSize || tileSize);
     map.load(def.map);
     return { map, def };
   }
@@ -167,9 +167,9 @@ export class TileMap {
 
   checkRectCollision(x, y, width, height) {
     const minCol = Math.floor(x / this.tileSize);
-    const maxCol = Math.floor((x + width) / this.tileSize);
+    const maxCol = Math.floor((x + width - 0.001) / this.tileSize);
     const minRow = Math.floor(y / this.tileSize);
-    const maxRow = Math.floor((y + height) / this.tileSize);
+    const maxRow = Math.floor((y + height - 0.001) / this.tileSize);
 
     for (let r = minRow; r <= maxRow; r++) {
       for (let c = minCol; c <= maxCol; c++) {
