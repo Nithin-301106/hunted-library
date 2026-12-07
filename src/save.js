@@ -3,7 +3,8 @@ const SETTINGS_KEY = "hunted_library_settings_v1";
 
 const DEFAULT_SETTINGS = {
   muted: false,
-  volume: 0.7,
+  musicVolume: 0.7,
+  sfxVolume: 0.8,
   screenShake: true,
   touchControls: true
 };

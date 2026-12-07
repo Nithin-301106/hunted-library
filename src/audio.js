@@ -5,8 +5,11 @@ export class AudioEngine {
   constructor() {
     this.ctx = null;
     this.masterGain = null;
+    this.musicGain = null;
+    this.sfxGain = null;
     this.muted = false;
-    this.volume = 0.7;
+    this.musicVolume = 0.7;
+    this.sfxVolume = 0.8;
     this.ambientNodes = null;
     this.lastHeartbeat = 0;
     this.buffers = new Map();
@@ -17,9 +20,18 @@ export class AudioEngine {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return;
       this.ctx = new AudioCtx();
+
       this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = this.muted ? 0 : this.volume;
+      this.masterGain.gain.value = this.muted ? 0 : 1;
       this.masterGain.connect(this.ctx.destination);
+
+      this.musicGain = this.ctx.createGain();
+      this.musicGain.gain.value = this.musicVolume;
+      this.musicGain.connect(this.masterGain);
+
+      this.sfxGain = this.ctx.createGain();
+      this.sfxGain.gain.value = this.sfxVolume;
+      this.sfxGain.connect(this.masterGain);
     }
     if (this.ctx.state === "suspended") {
       this.ctx.resume().catch(() => {});
@@ -33,16 +45,28 @@ export class AudioEngine {
   setMuted(muted) {
     this.muted = Boolean(muted);
     if (this.masterGain && this.ctx) {
-      this.masterGain.gain.setTargetAtTime(this.muted ? 0 : this.volume, this.ctx.currentTime, 0.04);
+      this.masterGain.gain.setTargetAtTime(this.muted ? 0 : 1, this.ctx.currentTime, 0.04);
     }
     return this.muted;
   }
 
-  setVolume(volume) {
-    this.volume = Math.max(0, Math.min(1, Number(volume)));
-    if (this.masterGain && this.ctx && !this.muted) {
-      this.masterGain.gain.setTargetAtTime(this.volume, this.ctx.currentTime, 0.04);
+  setMusicVolume(volume) {
+    this.musicVolume = Math.max(0, Math.min(1, Number(volume)));
+    if (this.musicGain && this.ctx) {
+      this.musicGain.gain.setTargetAtTime(this.musicVolume, this.ctx.currentTime, 0.04);
     }
+  }
+
+  setSfxVolume(volume) {
+    this.sfxVolume = Math.max(0, Math.min(1, Number(volume)));
+    if (this.sfxGain && this.ctx) {
+      this.sfxGain.gain.setTargetAtTime(this.sfxVolume, this.ctx.currentTime, 0.04);
+    }
+  }
+
+  setVolume(volume) {
+    this.setMusicVolume(volume);
+    this.setSfxVolume(volume);
   }
 
   toggleMute() {
@@ -64,7 +88,7 @@ export class AudioEngine {
     }
   }
 
-  playBuffer(name, volume = 0.6) {
+  playBuffer(name, volume = 0.6, bus = "sfx") {
     if (!this.ctx || !this.masterGain || this.muted) return false;
     const buffer = this.buffers.get(name);
     if (!buffer) return false;
@@ -73,7 +97,8 @@ export class AudioEngine {
     const gain = this.ctx.createGain();
     gain.gain.value = volume;
     src.connect(gain);
-    gain.connect(this.masterGain);
+    const targetBus = bus === "music" ? this.musicGain : this.sfxGain;
+    gain.connect(targetBus || this.masterGain);
     src.start();
     return true;
   }
@@ -103,14 +128,14 @@ export class AudioEngine {
     filter.type = "lowpass";
     filter.frequency.setValueAtTime(140, now);
 
-    ambientGain.gain.setValueAtTime(0.08, now);
+    ambientGain.gain.setValueAtTime(0.12, now);
 
     lfo.connect(lfoGain);
     lfoGain.connect(filter.frequency);
     oscLow.connect(filter);
     oscEerie.connect(filter);
     filter.connect(ambientGain);
-    ambientGain.connect(this.masterGain);
+    ambientGain.connect(this.musicGain || this.masterGain);
 
     oscLow.start(now);
     oscEerie.start(now);
@@ -145,7 +170,7 @@ export class AudioEngine {
     g.gain.linearRampToValueAtTime(gain, now + 0.015);
     g.gain.exponentialRampToValueAtTime(0.001, now + duration);
     osc.connect(g);
-    g.connect(this.masterGain);
+    g.connect(this.sfxGain || this.masterGain);
     osc.start(now);
     osc.stop(now + duration + 0.02);
   }

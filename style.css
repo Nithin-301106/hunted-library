@@ -810,6 +810,12 @@ body {
   accent-color: var(--crimson-glow);
 }
 
+.setting-val {
+  margin-left: 6px;
+  color: #cf5663;
+  font-size: 0.78rem;
+}
+
 .instructions-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));

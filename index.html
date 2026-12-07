@@ -151,33 +151,37 @@
           <button id="btn-close-settings" class="close-btn" type="button">&times;</button>
         </div>
         <div class="settings-list">
-          <label class="setting-row">
-            <span>Audio</span>
-            <button id="btn-setting-audio" class="menu-btn gothic-btn small" type="button">On</button>
+          <div class="setting-row">
+            <span>Mute All Audio</span>
+            <button id="btn-setting-audio" class="menu-btn gothic-btn small" type="button">Unmuted</button>
+          </div>
+          <label class="setting-row" for="input-setting-music">
+            <span>Music Volume <strong id="label-music-vol" class="setting-val">70%</strong></span>
+            <input id="input-setting-music" class="gothic-range" type="range" min="0" max="100" value="70" />
           </label>
-          <label class="setting-row" for="input-setting-volume">
-            <span>Master Volume</span>
-            <input id="input-setting-volume" class="gothic-range" type="range" min="0" max="100" value="70" />
+          <label class="setting-row" for="input-setting-sfx">
+            <span>Sound Volume <strong id="label-sfx-vol" class="setting-val">80%</strong></span>
+            <input id="input-setting-sfx" class="gothic-range" type="range" min="0" max="100" value="80" />
           </label>
-          <label class="setting-row">
+          <div class="setting-row">
             <span>Screen Shake</span>
             <button id="btn-setting-shake" class="menu-btn gothic-btn small" type="button">On</button>
-          </label>
-          <label class="setting-row">
+          </div>
+          <div class="setting-row">
             <span>Touch Controls</span>
             <button id="btn-setting-touch" class="menu-btn gothic-btn small" type="button">Shown</button>
-          </label>
-          <label class="setting-row">
+          </div>
+          <div class="setting-row">
             <span>Display</span>
             <button id="btn-fullscreen" class="menu-btn gothic-btn small" type="button">Fullscreen</button>
-          </label>
+          </div>
           <div class="setting-row">
             <span>Saved Run</span>
             <button id="btn-clear-save" class="menu-btn gothic-btn danger small" type="button">Erase Save</button>
           </div>
         </div>
         <div class="menu-actions" style="margin-top: 14px;">
-          <button id="btn-settings-done" class="menu-btn gothic-btn primary" type="button">Back to Menu</button>
+          <button id="btn-settings-done" class="menu-btn gothic-btn primary" type="button">Back</button>
         </div>
       </div>
     </section>
@@ -228,14 +232,16 @@
 
     <!-- Pause Menu -->
     <section id="screen-pause" class="modal-screen hidden">
-      <div class="panel compact-panel">
+      <div class="panel gothic-panel compact-panel">
         <h2>Paused</h2>
         <p class="muted">The shadows wait silently between the stacks.</p>
         <div class="menu-actions vertical">
-          <button id="btn-resume" class="menu-btn primary" type="button">Resume</button>
-          <button id="btn-save-now" class="menu-btn" type="button">Save Progress</button>
-          <button id="btn-restart" class="menu-btn" type="button">Restart Floor 1</button>
-          <button id="btn-quit-title" class="menu-btn danger" type="button">Quit to Title</button>
+          <button id="btn-resume" class="menu-btn gothic-btn primary" type="button">Resume</button>
+          <button id="btn-save-now" class="menu-btn gothic-btn" type="button">Save Progress</button>
+          <button id="btn-pause-settings" class="menu-btn gothic-btn" type="button">Settings</button>
+          <button id="btn-pause-instructions" class="menu-btn gothic-btn" type="button">Instructions</button>
+          <button id="btn-restart" class="menu-btn gothic-btn" type="button">Restart Floor 1</button>
+          <button id="btn-quit-title" class="menu-btn gothic-btn danger" type="button">Quit to Title</button>
         </div>
       </div>
     </section>
