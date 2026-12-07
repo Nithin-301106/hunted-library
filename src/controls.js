@@ -24,6 +24,63 @@ export class ControlsManager {
 
     this._bindKeyboard();
     this._bindTouchControls();
+    this._bindViewportGuards();
+  }
+
+  _bindViewportGuards() {
+    // Prevent accidental pinch-zoom and background scroll during gameplay
+    document.addEventListener(
+      "touchstart",
+      (e) => {
+        if (e.touches.length > 1) {
+          e.preventDefault();
+        }
+      },
+      { passive: false }
+    );
+
+    document.addEventListener(
+      "touchmove",
+      (e) => {
+        if (e.touches.length > 1) {
+          e.preventDefault();
+          return;
+        }
+        const scrollablePanel = e.target.closest?.(".panel");
+        if (!scrollablePanel) {
+          e.preventDefault();
+        }
+      },
+      { passive: false }
+    );
+
+    let lastTapTime = 0;
+    document.addEventListener(
+      "touchend",
+      (e) => {
+        const now = performance.now();
+        if (now - lastTapTime < 280 && !e.target.closest?.("button")) {
+          e.preventDefault();
+        }
+        lastTapTime = now;
+      },
+      { passive: false }
+    );
+
+    for (const evt of ["gesturestart", "gesturechange", "gestureend"]) {
+      document.addEventListener(evt, (e) => e.preventDefault(), { passive: false });
+    }
+
+    document.addEventListener("contextmenu", (e) => e.preventDefault());
+    document.addEventListener("selectstart", (e) => e.preventDefault());
+    document.addEventListener("dblclick", (e) => e.preventDefault(), { passive: false });
+    window.addEventListener(
+      "wheel",
+      (e) => {
+        if (e.ctrlKey) e.preventDefault();
+      },
+      { passive: false }
+    );
   }
 
   _bindKeyboard() {
@@ -64,6 +121,7 @@ export class ControlsManager {
         const touch = e.changedTouches[0];
         this.stickTouchId = touch.identifier;
         const rect = this.joystickZone.getBoundingClientRect();
+        this.maxRadius = Math.max(28, Math.min(52, rect.width * 0.34));
         this.stickCenter = {
           x: rect.left + rect.width / 2,
           y: rect.top + rect.height / 2

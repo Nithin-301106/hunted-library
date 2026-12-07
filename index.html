@@ -4,8 +4,9 @@
   <meta charset="UTF-8" />
   <meta
     name="viewport"
-    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover"
   />
+  <meta name="HandheldFriendly" content="true" />
   <meta name="theme-color" content="#0d0b14" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -34,43 +35,45 @@
 
     <!-- In-Game HUD -->
     <section id="hud" class="hud hidden" aria-label="Game HUD">
-      <div class="hud-top-left">
-        <div class="stat-group">
-          <div class="stat-row">
-            <span class="stat-label">HP</span>
-            <div class="stat-bar"><div id="bar-health" class="stat-fill health"></div></div>
-          </div>
-          <div class="stat-row">
-            <span class="stat-label">SAN</span>
-            <div class="stat-bar"><div id="bar-sanity" class="stat-fill sanity"></div></div>
-          </div>
-          <div class="stat-row">
-            <span class="stat-label">STM</span>
-            <div class="stat-bar"><div id="bar-stamina" class="stat-fill stamina"></div></div>
-          </div>
-          <div class="stat-row">
-            <span class="stat-label">BAT</span>
-            <div class="stat-bar"><div id="bar-battery" class="stat-fill battery"></div></div>
+      <header class="hud-top-bar">
+        <div class="hud-top-left">
+          <div class="stat-group">
+            <div class="stat-row">
+              <span class="stat-label">HP</span>
+              <div class="stat-bar"><div id="bar-health" class="stat-fill health"></div></div>
+            </div>
+            <div class="stat-row">
+              <span class="stat-label">SAN</span>
+              <div class="stat-bar"><div id="bar-sanity" class="stat-fill sanity"></div></div>
+            </div>
+            <div class="stat-row">
+              <span class="stat-label">STM</span>
+              <div class="stat-bar"><div id="bar-stamina" class="stat-fill stamina"></div></div>
+            </div>
+            <div class="stat-row">
+              <span class="stat-label">BAT</span>
+              <div class="stat-bar"><div id="bar-battery" class="stat-fill battery"></div></div>
+            </div>
           </div>
         </div>
-      </div>
 
-      <div class="hud-top-center">
-        <div id="floor-badge" class="floor-badge">Floor 1 — Whispering Reading Room</div>
-        <div id="objective-banner" class="objective-banner">Find the 3 Torn Pages and unlock the Archive Door</div>
-      </div>
+        <div class="hud-top-center">
+          <div id="floor-badge" class="floor-badge">Floor 1 — Whispering Reading Room</div>
+          <div id="objective-banner" class="objective-banner">Find the 3 Torn Pages and unlock the Archive Door</div>
+        </div>
 
-      <div class="hud-top-right">
-        <button id="btn-hud-inventory" class="hud-icon-btn" type="button" title="Inventory (I)">
-          Bag <span id="inventory-count" class="badge">0</span>
-        </button>
-        <button id="btn-hud-audio" class="hud-icon-btn" type="button" title="Toggle Sound (M)">
-          Sound: On
-        </button>
-        <button id="btn-hud-pause" class="hud-icon-btn" type="button" title="Pause (Esc)">
-          Pause
-        </button>
-      </div>
+        <div class="hud-top-right">
+          <button id="btn-hud-inventory" class="hud-icon-btn" type="button" title="Inventory (I)">
+            Bag <span id="inventory-count" class="badge">0</span>
+          </button>
+          <button id="btn-hud-audio" class="hud-icon-btn" type="button" title="Toggle Sound (M)">
+            Sound: On
+          </button>
+          <button id="btn-hud-pause" class="hud-icon-btn" type="button" title="Pause (Esc)">
+            Pause
+          </button>
+        </div>
+      </header>
 
       <!-- Contextual Interaction & Stealth Status -->
       <div id="status-pill" class="status-pill hidden">HIDING IN SHADOWS</div>

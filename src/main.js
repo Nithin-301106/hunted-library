@@ -27,6 +27,7 @@ class HuntedLibraryGame {
 
     this.viewWidth = 960;
     this.viewHeight = 540;
+    this.dpr = 1;
     this.camera = { x: 0, y: 0 };
 
     this.saveManager = new SaveManager();
@@ -63,6 +64,12 @@ class HuntedLibraryGame {
     this._bindMenuEvents();
     this._handleResize();
     window.addEventListener("resize", () => this._handleResize());
+    window.addEventListener("orientationchange", () => {
+      setTimeout(() => this._handleResize(), 120);
+    });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", () => this._handleResize());
+    }
 
     this.ui.setContinueVisible(this.saveManager.hasSave());
     this.ui.showTitle();
@@ -125,14 +132,18 @@ class HuntedLibraryGame {
   _handleResize() {
     const shell = document.getElementById("game-shell");
     const rect = shell.getBoundingClientRect();
-    const aspect = rect.width / Math.max(1, rect.height);
+    const cssW = Math.max(320, rect.width);
+    const cssH = Math.max(200, rect.height);
+    const aspect = cssW / cssH;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-    // Keep crisp 16:9-like logical height of 540 while adapting width to Android aspect ratios
+    // Keep consistent vertical world scale (540) while adapting width to any Android aspect ratio
     this.viewHeight = 540;
-    this.viewWidth = Math.max(720, Math.round(this.viewHeight * aspect));
+    this.viewWidth = Math.max(480, Math.round(this.viewHeight * aspect));
+    this.dpr = dpr;
 
-    this.canvas.width = this.viewWidth;
-    this.canvas.height = this.viewHeight;
+    this.canvas.width = Math.round(this.viewWidth * dpr);
+    this.canvas.height = Math.round(this.viewHeight * dpr);
     this.lightCanvas.width = this.viewWidth;
     this.lightCanvas.height = this.viewHeight;
   }
@@ -403,6 +414,7 @@ class HuntedLibraryGame {
 
   _render() {
     const ctx = this.ctx;
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.fillStyle = "#050408";
     ctx.fillRect(0, 0, this.viewWidth, this.viewHeight);
 
@@ -487,7 +499,7 @@ class HuntedLibraryGame {
       lctx.fill();
     }
 
-    this.ctx.drawImage(this.lightCanvas, 0, 0);
+    this.ctx.drawImage(this.lightCanvas, 0, 0, this.viewWidth, this.viewHeight);
   }
 
   _loop(timestamp) {
