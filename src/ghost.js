@@ -36,13 +36,21 @@ export class Ghost {
     this.targetX = 0;
     this.targetY = 0;
     this.stateTimer = 0;
+    this.patrolPauseTimer = 0;
     this.stuckTimer = 0;
     this.lastPos = { x: 0, y: 0 };
+
+    // Grid BFS pathfinding state for tracking around bookshelves & obstacles
+    this.path = [];
+    this.pathRecalcTimer = 0;
 
     this.patrolSpeed = 76;
     this.chaseSpeed = 132;
     this.sightRange = 290;
+    this.fovHalfAngle = 1.15; // ~132 degree forward vision cone
+    this.awarenessRadius = 92; // 360-degree close proximity detection radius
     this.hearingRange = 230;
+    this.detectionMeter = 0;
     this.compromisedSpot = null;
   }
 
@@ -58,6 +66,10 @@ export class Ghost {
     this.targetY = this.waypoints[0]?.y ?? this.y;
     this.state = GHOST_STATE.PATROL;
     this.stateTimer = 0;
+    this.patrolPauseTimer = 0;
+    this.path = [];
+    this.pathRecalcTimer = 0;
+    this.detectionMeter = 0;
     this.compromisedSpot = null;
     this.facing = "down";
     this.animState = "idle";
@@ -77,6 +89,80 @@ export class Ghost {
         this.stateTimer = 2.2;
       }
     }
+  }
+
+  _angleDiff(a, b) {
+    let diff = a - b;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    return Math.abs(diff);
+  }
+
+  _buildPath(level, destX, destY) {
+    const start = level.worldToTile(this.x, this.y);
+    const goal = level.worldToTile(destX, destY);
+    if (start.col === goal.col && start.row === goal.row) {
+      this.path = [];
+      return;
+    }
+
+    const cols = level.cols;
+    const rows = level.rows;
+    const total = cols * rows;
+    const visited = new Uint8Array(total);
+    const parent = new Int16Array(total).fill(-1);
+    const queue = [];
+
+    const startIdx = start.row * cols + start.col;
+    const goalIdx = goal.row * cols + goal.col;
+    visited[startIdx] = 1;
+    queue.push(startIdx);
+
+    let head = 0;
+    let found = false;
+    const dirs = [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1]
+    ];
+
+    while (head < queue.length) {
+      const cur = queue[head++];
+      if (cur === goalIdx) {
+        found = true;
+        break;
+      }
+      const cr = Math.floor(cur / cols);
+      const cc = cur % cols;
+      for (let i = 0; i < 4; i++) {
+        const nc = cc + dirs[i][0];
+        const nr = cr + dirs[i][1];
+        if (nc < 0 || nc >= cols || nr < 0 || nr >= rows) continue;
+        const nIdx = nr * cols + nc;
+        if (visited[nIdx]) continue;
+        if (level.isSolid(nc, nr) && nIdx !== goalIdx) continue;
+        visited[nIdx] = 1;
+        parent[nIdx] = cur;
+        queue.push(nIdx);
+      }
+    }
+
+    if (!found) {
+      this.path = [];
+      return;
+    }
+
+    const waypoints = [];
+    let trace = goalIdx;
+    while (trace !== -1 && trace !== startIdx) {
+      const tr = Math.floor(trace / cols);
+      const tc = trace % cols;
+      waypoints.push(level.tileToWorld(tc, tr));
+      trace = parent[trace];
+    }
+    waypoints.reverse();
+    this.path = waypoints;
   }
 
   update(dt, player, level, audio) {
@@ -101,8 +187,20 @@ export class Ghost {
       (!player.isHiding || spotCompromised) &&
       level.hasLineOfSight(this.x, this.y, player.x, player.y);
 
-    const effectiveSight = player.flashlightOn ? this.sightRange : this.sightRange * 0.65;
-    const canSeePlayer = hasLOS && distToPlayer <= effectiveSight;
+    const effectiveSight = player.flashlightOn ? this.sightRange : this.sightRange * 0.68;
+    const angleToPlayer = Math.atan2(player.y - this.y, player.x - this.x);
+    const inVisionCone = this._angleDiff(angleToPlayer, this.angle) <= this.fovHalfAngle;
+    const inProximity = distToPlayer <= this.awarenessRadius;
+    const visibleNow = hasLOS && distToPlayer <= effectiveSight && (inVisionCone || inProximity || this.state === GHOST_STATE.CHASE);
+
+    if (visibleNow) {
+      const rampRate = distToPlayer < 160 || inProximity ? 10 : 4.2;
+      this.detectionMeter = Math.min(1, this.detectionMeter + rampRate * dt);
+    } else {
+      this.detectionMeter = Math.max(0, this.detectionMeter - 1.5 * dt);
+    }
+
+    const canSeePlayer = visibleNow && (this.detectionMeter >= 1 || this.state === GHOST_STATE.CHASE || distToPlayer < 150);
     const effectiveNoise = Math.max(player.noiseRadius || 0, player.isSprinting ? this.hearingRange : 0);
     const canHearNoise = !player.isHiding && effectiveNoise > 0 && distToPlayer <= effectiveNoise;
 
@@ -110,26 +208,34 @@ export class Ghost {
       this.state = GHOST_STATE.CHASE;
       this.targetX = player.x;
       this.targetY = player.y;
-      this.stateTimer = 3.2;
+      this.stateTimer = 3.5;
+      this.patrolPauseTimer = 0;
       if (prevState !== GHOST_STATE.CHASE) {
         audio.playGhostAlert();
+        this.pathRecalcTimer = 0;
       }
     } else if (this.state === GHOST_STATE.CHASE) {
       this.stateTimer -= dt;
       if (this.stateTimer <= 0 || Math.hypot(this.targetX - this.x, this.targetY - this.y) < 18) {
         this.state = GHOST_STATE.SEARCH;
         this.stateTimer = 2.4;
+        this.path = [];
       }
     } else if (canHearNoise) {
       this.state = GHOST_STATE.INVESTIGATE;
       this.targetX = player.x;
       this.targetY = player.y;
-      this.stateTimer = 4.2;
+      this.stateTimer = 4.5;
+      this.patrolPauseTimer = 0;
+      if (prevState !== GHOST_STATE.INVESTIGATE) {
+        this.pathRecalcTimer = 0;
+      }
     } else if (this.state === GHOST_STATE.INVESTIGATE) {
       this.stateTimer -= dt;
       if (this.stateTimer <= 0 || Math.hypot(this.targetX - this.x, this.targetY - this.y) < 18) {
         this.state = GHOST_STATE.SEARCH;
         this.stateTimer = 2.0;
+        this.path = [];
       }
     } else if (this.state === GHOST_STATE.SEARCH) {
       this.angle += 2.4 * dt;
@@ -137,59 +243,94 @@ export class Ghost {
       if (this.stateTimer <= 0) {
         this.state = GHOST_STATE.PATROL;
         this._advanceWaypoint(true);
+        this.pathRecalcTimer = 0;
       }
     }
 
-    // Movement steering & animation state
+    // Movement steering & BFS path tracking
     let isMovingNow = false;
     if (this.state !== GHOST_STATE.SEARCH) {
       if (this.state === GHOST_STATE.PATROL && this.waypoints.length > 0) {
-        const wp = this.waypoints[this.waypointIndex];
-        this.targetX = wp.x;
-        this.targetY = wp.y;
-        if (Math.hypot(wp.x - this.x, wp.y - this.y) < 16) {
-          this.waypointIndex = (this.waypointIndex + 1) % this.waypoints.length;
-        }
-      }
-
-      const speed =
-        this.state === GHOST_STATE.CHASE
-          ? this.chaseSpeed
-          : this.state === GHOST_STATE.INVESTIGATE
-            ? (this.patrolSpeed + this.chaseSpeed) * 0.5
-            : this.patrolSpeed;
-      const dx = this.targetX - this.x;
-      const dy = this.targetY - this.y;
-      const dist = Math.hypot(dx, dy);
-
-      if (dist > 2) {
-        const vx = (dx / dist) * speed;
-        const vy = (dy / dist) * speed;
-        const next = level.moveCircle(this.x, this.y, vx * dt, vy * dt, this.radius);
-        this.x = next.x;
-        this.y = next.y;
-        this.angle = Math.atan2(dy, dx);
-        isMovingNow = true;
-
-        if (Math.abs(dx) >= Math.abs(dy)) {
-          this.facing = dx >= 0 ? "right" : "left";
+        if (this.patrolPauseTimer > 0) {
+          this.patrolPauseTimer -= dt;
         } else {
-          this.facing = dy >= 0 ? "down" : "up";
+          const wp = this.waypoints[this.waypointIndex];
+          this.targetX = wp.x;
+          this.targetY = wp.y;
+          if (Math.hypot(wp.x - this.x, wp.y - this.y) < 18) {
+            this.waypointIndex = (this.waypointIndex + 1) % this.waypoints.length;
+            this.patrolPauseTimer = 0.75;
+            this.stuckTimer = 0;
+            this.path = [];
+          }
         }
       }
 
-      // Corner recovery if stuck
-      const moved = Math.hypot(this.x - this.lastPos.x, this.y - this.lastPos.y);
-      this.lastPos = { x: this.x, y: this.y };
-      if (moved < 8 * dt) {
-        this.stuckTimer += dt;
-        if (this.stuckTimer > 0.8) {
-          this.stuckTimer = 0;
-          this.state = GHOST_STATE.PATROL;
-          this._advanceWaypoint(true);
+      if (this.patrolPauseTimer <= 0) {
+        const directLOS = level.hasLineOfSight(this.x, this.y, this.targetX, this.targetY);
+        let moveTargetX = this.targetX;
+        let moveTargetY = this.targetY;
+
+        if (!directLOS) {
+          this.pathRecalcTimer -= dt;
+          if (this.pathRecalcTimer <= 0 || this.path.length === 0) {
+            this._buildPath(level, this.targetX, this.targetY);
+            this.pathRecalcTimer = 0.35;
+          }
+          if (this.path.length > 0) {
+            const node = this.path[0];
+            if (Math.hypot(node.x - this.x, node.y - this.y) < 14) {
+              this.path.shift();
+            }
+            if (this.path.length > 0) {
+              moveTargetX = this.path[0].x;
+              moveTargetY = this.path[0].y;
+            }
+          }
+        } else {
+          this.path = [];
         }
-      } else {
-        this.stuckTimer = 0;
+
+        const speed =
+          this.state === GHOST_STATE.CHASE
+            ? this.chaseSpeed
+            : this.state === GHOST_STATE.INVESTIGATE
+              ? (this.patrolSpeed + this.chaseSpeed) * 0.52
+              : this.patrolSpeed;
+        const dx = moveTargetX - this.x;
+        const dy = moveTargetY - this.y;
+        const dist = Math.hypot(dx, dy);
+
+        if (dist > 2) {
+          const vx = (dx / dist) * speed;
+          const vy = (dy / dist) * speed;
+          const next = level.moveCircle(this.x, this.y, vx * dt, vy * dt, this.radius);
+          this.x = next.x;
+          this.y = next.y;
+          this.angle = Math.atan2(dy, dx);
+          isMovingNow = true;
+
+          if (Math.abs(dx) >= Math.abs(dy)) {
+            this.facing = dx >= 0 ? "right" : "left";
+          } else {
+            this.facing = dy >= 0 ? "down" : "up";
+          }
+        }
+
+        // Corner recovery if stuck
+        const moved = Math.hypot(this.x - this.lastPos.x, this.y - this.lastPos.y);
+        this.lastPos = { x: this.x, y: this.y };
+        if (moved < 6 * dt) {
+          this.stuckTimer += dt;
+          if (this.stuckTimer > 0.75) {
+            this.stuckTimer = 0;
+            this.path = [];
+            this.state = GHOST_STATE.PATROL;
+            this._advanceWaypoint(true);
+          }
+        } else {
+          this.stuckTimer = 0;
+        }
       }
     } else {
       // Looking around during SEARCH idle state
