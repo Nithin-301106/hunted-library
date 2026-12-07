@@ -20,6 +20,7 @@ A 2D atmospheric horror survival game built with **HTML5**, **CSS3**, **JavaScri
 - **Original Horror Audio & Volume Settings**: Loopable original Gothic horror score (`cursed-library-theme.wav`), ambient library soundscape (`ambient-library.wav`), footsteps, spectral whispers, door creaks, enemy warnings, jump scares, and puzzle chimes with procedural Web Audio API fallbacks and 4-channel volume sliders (`Master`, `Music`, `SFX`, `Ambient`) + Mute.
 - **40 Unique Gameplay Objectives (10 per Level)**: Tracked live in the HUD (`Goals X/40`) and Objective Tracker modal with unique IDs, real completion conditions, item/stat rewards, progression perks & chapter unlocks, and local `localStorage` saving.
 - **10 Logical Puzzles with Optional Hints**: Chronological book sequencing, 4-digit locker & door cipher codes, coupled switch relays, dust-wiped UV hidden symbols, Caesar-shift diary decoding, and the multi-stage final exit combination—each with progressive optional hints.
+- **Archive Keeper Boss Encounter, 3 Endings & Cinematic Finale**: Phase-shifting final boss encounter (`Vault Warden` → `Unleashed`) with Ward Circuit staggers, a live Boss Threat HUD banner, and three playable endings (**Normal Escape**, **Sacrifice**, and **Secret Truth**) presented through an animated letterboxed cinematic finale into victory/game-over summary screens with run telemetry and ending badges.
 
 ## Project Structure
 ```text

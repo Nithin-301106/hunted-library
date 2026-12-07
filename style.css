@@ -1732,6 +1732,213 @@ body {
   color: #9ecae8;
 }
 
+/* Final Boss HUD Banner */
+.boss-hud {
+  position: absolute;
+  bottom: calc(max(14px, env(safe-area-inset-bottom)) + 34px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(44vw, 310px);
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(16, 8, 12, 0.88);
+  border: 1px solid rgba(216, 56, 42, 0.62);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.72);
+  pointer-events: none;
+}
+
+.boss-hud.enraged {
+  border-color: rgba(255, 86, 48, 0.92);
+  box-shadow: 0 0 16px rgba(235, 62, 36, 0.45);
+}
+
+.boss-hud.staggered {
+  border-color: rgba(128, 212, 255, 0.88);
+}
+
+.boss-hud-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.boss-name {
+  font-family: Georgia, serif;
+  font-size: clamp(0.6rem, 1.3vh, 0.72rem);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #f4ccb8;
+}
+
+.boss-phase-pill {
+  font-size: 0.58rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #ff8e6b;
+}
+
+.boss-bar {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.boss-bar-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #9a1a28, #f25f34);
+  transition: width 0.2s ease, background 0.2s ease;
+}
+
+.boss-hud.staggered .boss-bar-fill {
+  background: linear-gradient(90deg, #3c7fb8, #8ce0ff);
+}
+
+/* Cinematic Final Sequence */
+.cinematic-screen {
+  background: #030205;
+  padding: 0;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.cinematic-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.cinema-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: clamp(24px, 7vh, 52px);
+  background: #000;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.cinema-bar.top { top: 0; }
+.cinema-bar.bottom { bottom: 0; }
+
+.cinematic-hud {
+  position: relative;
+  z-index: 3;
+  width: min(90vw, 680px);
+  margin: 0 auto clamp(32px, 9vh, 66px);
+  padding: 14px 18px;
+  border-radius: 10px;
+  background: rgba(8, 7, 12, 0.84);
+  border: 1px solid rgba(214, 168, 90, 0.42);
+  text-align: center;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.85);
+}
+
+.cinematic-ending-tag {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(158, 24, 40, 0.55);
+  border: 1px solid rgba(214, 168, 90, 0.55);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #f6dfad;
+}
+
+.cinematic-caption {
+  margin: 10px 0 12px;
+  min-height: 44px;
+  font-family: Georgia, serif;
+  font-size: clamp(0.86rem, 2vh, 1.04rem);
+  line-height: 1.5;
+  color: #ede2cf;
+}
+
+.cinematic-progress-track {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+  margin-bottom: 10px;
+}
+
+.cinematic-progress-fill {
+  height: 100%;
+  width: 25%;
+  background: linear-gradient(90deg, #a81c2e, #f0cf65);
+  transition: width 0.35s ease;
+}
+
+.cinematic-controls {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+
+/* Victory & Game-Over Panels */
+.end-panel {
+  max-height: 88vh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.end-panel.end-victory {
+  border-color: rgba(214, 168, 90, 0.78);
+  box-shadow: inset 0 0 38px rgba(176, 134, 48, 0.22), var(--shadow-deep);
+}
+
+.end-panel.end-defeat {
+  border-color: rgba(182, 28, 46, 0.82);
+  box-shadow: inset 0 0 42px rgba(138, 16, 30, 0.36), var(--shadow-deep);
+}
+
+.end-badge {
+  display: inline-block;
+  margin-bottom: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(214, 168, 90, 0.2);
+  border: 1px solid rgba(214, 168, 90, 0.6);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #f6dfad;
+}
+
+.end-stats {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+  margin: 0 0 14px;
+  text-align: left;
+}
+
+.end-stat-box {
+  padding: 6px 9px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.38);
+  border: 1px solid rgba(154, 146, 138, 0.22);
+  font-size: 0.72rem;
+  color: #bfb5aa;
+}
+
+.end-stat-box strong {
+  display: block;
+  font-size: 0.82rem;
+  color: #f3e4c2;
+}
+
 @media (max-height: 430px) {
   .objective-banner {
     display: none;

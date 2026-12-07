@@ -18,18 +18,29 @@ export class TitleScene {
 
   enter(params = {}) {
     if (params.mode === "end") {
-      this.ui.showEndScreen(Boolean(params.victory), params.message || "", this.saveManager.hasCheckpoint());
+      const victory = Boolean(params.victory);
+      const hasCp = this.saveManager.hasCheckpoint();
+      if (victory && params.stats?.endingId) {
+        this.ui.playCinematicEnding(params.stats.endingId, () => {
+          this.ui.showEndScreen(true, params.message || "", hasCp, params.stats || null);
+        });
+      } else {
+        this.ui.showEndScreen(victory, params.message || "", hasCp, params.stats || null);
+      }
     } else {
       const hasSave = this.saveManager.hasSave() || this.saveManager.hasCheckpoint();
       this.ui.setContinueAvailable(hasSave);
       this.ui.showTitle();
+      const endingsCount = this.saveManager.getDiscoveredEndings().length;
       if (hasSave) {
         const sum = this.saveManager.getSaveSummary();
         if (sum) {
           this.ui.setMenuStatus(
-            `Saved Run: ${sum.floorName} • ${sum.itemCount} items • ${sum.puzzleCount} puzzles solved`
+            `Saved Run: ${sum.floorName} • ${sum.itemCount} items • ${sum.puzzleCount} puzzles${endingsCount > 0 ? ` • Endings ${endingsCount}/3` : ""}`
           );
         }
+      } else if (endingsCount > 0) {
+        this.ui.setMenuStatus(`Endings Discovered: ${endingsCount}/3`);
       }
     }
   }

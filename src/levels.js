@@ -442,6 +442,7 @@ const FLOOR_DEFS = [
     enemies: [
       {
         type: "keeper",
+        isBoss: true,
         spawn: { col: 18, row: 11 },
         waypoints: [
           { col: 11, row: 11 },
@@ -475,6 +476,7 @@ const FLOOR_DEFS = [
       }
     ],
     door: { col: 22, row: 7, label: "Courtyard Exit Gate" },
+    sacrificeAltar: { col: 13, row: 7, label: "Sanctuary Binding Brazier" },
     clueIds: ["rune_tablet"],
     lockedDoors: [
       { col: 20, row: 4, keyId: "vault_key", label: "Keeper's Brass Gate" }
@@ -1120,6 +1122,30 @@ export class LevelManager {
       ctx.beginPath();
       ctx.arc(s.x, s.y, 2, 0, Math.PI * 2);
       ctx.fill();
+    }
+
+    if (this.currentDef?.sacrificeAltar) {
+      const alt = this.tileToWorld(this.currentDef.sacrificeAltar.col, this.currentDef.sacrificeAltar.row);
+      if (!camera || camera.isRectVisible(alt.x - 24, alt.y - 24, 48, 48, 12)) {
+        const active = this.doorUnlocked;
+        const pulse = 0.65 + Math.sin(time * (active ? 6 : 2.5)) * 0.28;
+        ctx.save();
+        ctx.translate(alt.x, alt.y);
+        ctx.fillStyle = active ? `rgba(248, 146, 56, ${0.42 * pulse})` : `rgba(140, 126, 178, ${0.22 * pulse})`;
+        ctx.beginPath();
+        ctx.arc(0, 0, active ? 18 : 14, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = active ? "#f7b854" : "#8c7eb8";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 10, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = active ? "#ffd97d" : "#a898d4";
+        ctx.beginPath();
+        ctx.arc(0, 0, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
     }
 
     // Locked Interior Door Brass Keyhole Indicators

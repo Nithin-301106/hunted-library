@@ -141,15 +141,16 @@ export class SaveManager {
   _loadProgress() {
     try {
       const raw = window.localStorage.getItem(PROGRESS_KEY);
-      if (!raw) return { unlockedLevel: 0, clearedLevels: [], completedPuzzles: [] };
+      if (!raw) return { unlockedLevel: 0, clearedLevels: [], completedPuzzles: [], discoveredEndings: [] };
       const parsed = JSON.parse(raw);
       return {
         unlockedLevel: Math.max(0, Number(parsed?.unlockedLevel) || 0),
         clearedLevels: Array.isArray(parsed?.clearedLevels) ? parsed.clearedLevels : [],
-        completedPuzzles: Array.isArray(parsed?.completedPuzzles) ? parsed.completedPuzzles : []
+        completedPuzzles: Array.isArray(parsed?.completedPuzzles) ? parsed.completedPuzzles : [],
+        discoveredEndings: Array.isArray(parsed?.discoveredEndings) ? parsed.discoveredEndings : []
       };
     } catch {
-      return { unlockedLevel: 0, clearedLevels: [], completedPuzzles: [] };
+      return { unlockedLevel: 0, clearedLevels: [], completedPuzzles: [], discoveredEndings: [] };
     }
   }
 
@@ -172,6 +173,19 @@ export class SaveManager {
 
   getCompletedPuzzles() {
     return this._loadProgress().completedPuzzles;
+  }
+
+  getDiscoveredEndings() {
+    return this._loadProgress().discoveredEndings;
+  }
+
+  markEndingDiscovered(endingId) {
+    if (!endingId) return;
+    const p = this._loadProgress();
+    if (!p.discoveredEndings.includes(endingId)) {
+      p.discoveredEndings.push(endingId);
+    }
+    this._saveProgress(p);
   }
 
   markLevelCleared(floorIndex) {

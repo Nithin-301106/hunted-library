@@ -307,7 +307,17 @@ export class GameplayScene {
         this.playState = PLAY_STATE.RUNNING;
         this.controls.resetTransient();
         this.saveCheckpoint(`Unlocked ${this.level.currentDef.door.label}`);
-        this.ui.toast(`${this.level.currentDef.door.label} unlocked! Checkpoint saved.`);
+
+        if (this.level.floorIndex === this.level.getFloorCount() - 1) {
+          const boss = this.enemies.find((e) => e.isBoss);
+          if (boss) boss.setBossEnraged();
+          this.audio.playEnemyWarning("keeper");
+          this.audio.playJumpScare();
+          this.camera.shake(6.5, 0.4);
+          this.ui.toast("ARCHIVE KEEPER UNLEASHED! Sprint for the Exit Gate—or bind him at the Sanctuary Brazier!");
+        } else {
+          this.ui.toast(`${this.level.currentDef.door.label} unlocked! Checkpoint saved.`);
+        }
       },
       () => {
         this.playState = PLAY_STATE.RUNNING;
@@ -478,6 +488,19 @@ export class GameplayScene {
       }
     }
 
+    if (this.level.currentDef?.sacrificeAltar) {
+      const alt = this.level.tileToWorld(this.level.currentDef.sacrificeAltar.col, this.level.currentDef.sacrificeAltar.row);
+      if (Math.hypot(alt.x - this.player.x, alt.y - this.player.y) <= interactDist + 10) {
+        return {
+          type: "sacrifice_altar",
+          target: this.level.currentDef.sacrificeAltar,
+          label: this.level.doorUnlocked
+            ? "Sacrifice Your Light: Bind Keeper Forever (Ending II)"
+            : "Sanctuary Brazier (Break Final Seal first)"
+        };
+      }
+    }
+
     const doorPos = this.level.getDoorWorldPos();
     if (Math.hypot(doorPos.x - this.player.x, doorPos.y - this.player.y) <= TILE_SIZE * 1.2) {
       if (!this.level.doorUnlocked) {
@@ -490,9 +513,15 @@ export class GameplayScene {
         };
       }
       const nextDef = this.level.floorDefs[this.level.floorIndex + 1];
+      if (nextDef) {
+        return { type: "exit", label: `Enter ${nextDef.name}` };
+      }
+      const hasAllBooks = this.inventory.getCollectedBooksCount() >= TOTAL_ANCIENT_BOOKS;
       return {
         type: "exit",
-        label: nextDef ? `Enter ${nextDef.name}` : "Escape into Midnight"
+        label: hasAllBooks
+          ? "Speak Secret Truth & Escape (Ending III)"
+          : "Escape into the Rain (Ending I)"
       };
     }
 
@@ -751,6 +780,13 @@ export class GameplayScene {
             this.player.sanity = Math.min(100, this.player.sanity + reward.sanity);
           }
           this._recordObjective(`solved_${station.id}`, 1, true);
+          if (station.id === "floor4_switches") {
+            const boss = this.enemies.find((e) => e.isBoss);
+            if (boss) {
+              boss.staggerBoss(3.8);
+              this.camera.shake(5.5, 0.35);
+            }
+          }
           this.saveCheckpoint(`Solved ${station.title}`);
           this.ui.toast(station.successText || `${station.title} solved!`);
         },
@@ -759,6 +795,13 @@ export class GameplayScene {
           this.controls.resetTransient();
         }
       );
+    } else if (interactable.type === "sacrifice_altar") {
+      if (!this.level.doorUnlocked) {
+        this.audio.playClick();
+        this.ui.toast("Break the Final Courtyard Exit Seal before binding The Archive Keeper.");
+        return;
+      }
+      this._triggerEnding("sacrifice");
     } else if (interactable.type === "puzzle") {
       this._openExitPuzzle();
     } else if (interactable.type === "exit") {
@@ -773,16 +816,45 @@ export class GameplayScene {
         this._loadFloor(completedIdx + 1);
         this.ui.toast(prevDef.transitionText || `Unlocked ${this.level.currentDef.name}!`);
       } else {
-        this.audio.playVictory();
-        this.saveManager.clear();
         const booksCount = this.inventory.getCollectedBooksCount();
-        const msg =
-          booksCount >= TOTAL_ANCIENT_BOOKS
-            ? `Master of all ${TOTAL_ANCIENT_BOOKS} Ancient Books! You shattered the Final Exit Seal and broke the curfew curse beneath the midnight rain.`
-            : `You shattered the Final Exit Seal and escaped The Last Page (${booksCount}/${TOTAL_ANCIENT_BOOKS} Ancient Books recovered).`;
-        this.onEndGame(true, msg);
+        this._triggerEnding(booksCount >= TOTAL_ANCIENT_BOOKS ? "secret_truth" : "normal");
       }
     }
+  }
+
+  _buildRunStats() {
+    const objStats = this.objectives.getOverallStats(true);
+    return {
+      levelName: this.level.currentDef.name,
+      booksCollected: this.inventory.getCollectedBooksCount(),
+      totalBooks: TOTAL_ANCIENT_BOOKS,
+      objectivesDone: objStats.done,
+      objectivesTotal: objStats.total,
+      puzzlesSolved: this.saveManager.getCompletedPuzzles().length
+    };
+  }
+
+  _triggerEnding(endingId) {
+    this._recordObjective("cleared_floor_3", 1, true);
+    this.saveManager.markLevelCleared(3);
+    this.saveManager.markEndingDiscovered(endingId);
+    this.audio.playVictory();
+    this.saveManager.clear();
+
+    const stats = this._buildRunStats();
+    stats.endingsDiscovered = this.saveManager.getDiscoveredEndings().length;
+    stats.endingId = endingId;
+
+    const messages = {
+      normal:
+        "You slipped beyond the iron Courtyard Gate into the midnight rain, leaving the Library's curse intact behind barred glass.",
+      sacrifice:
+        "Pouring your final spark into the Sanctuary Brazier, you bound The Archive Keeper in ash and chains so every trapped soul could walk free.",
+      secret_truth:
+        "Uniting all five Forbidden Volumes, you spoke the Architect's true name—shattering the 1894 curse forever."
+    };
+
+    this.onEndGame(true, messages[endingId] || messages.normal, stats);
   }
 
   fixedUpdate(fixedDt) {
@@ -890,7 +962,8 @@ export class GameplayScene {
           if (this.player.health <= 0) {
             this.onEndGame(
               false,
-              `${enemy.name} claimed you among the endless shelves.`
+              `${enemy.name} claimed you among the endless shelves.`,
+              this._buildRunStats()
             );
             return;
           }
@@ -978,6 +1051,7 @@ export class GameplayScene {
     );
 
     const canHideNearby = Boolean(this.level.findNearbyHideSpot(this.player.x, this.player.y, 52));
+    const boss = this.enemies.find((e) => e.isBoss) || null;
     this.ui.updateHUD(
       this.player,
       this.level,
@@ -985,7 +1059,8 @@ export class GameplayScene {
       this.ghostDistance,
       nearby ? nearby.label : null,
       canHideNearby,
-      this.objectives
+      this.objectives,
+      boss
     );
   }
 

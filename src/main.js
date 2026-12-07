@@ -65,9 +65,9 @@ class HuntedLibraryApp {
       ui: this.ui,
       puzzles: this.puzzles,
       saveManager: this.saveManager,
-      onEndGame: (victory, message) => {
+      onEndGame: (victory, message, stats = null) => {
         this._lastEndVictory = Boolean(victory);
-        this.scenes.switchTo("title", { mode: "end", victory, message });
+        this.scenes.switchTo("title", { mode: "end", victory, message, stats });
       },
       onQuitToTitle: () => {
         this.scenes.switchTo("title");

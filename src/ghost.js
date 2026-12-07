@@ -154,6 +154,11 @@ export class Ghost {
     this.lungeTimer = 0;
     this.phaseCooldown = 1.5;
     this.flinching = false;
+
+    this.isBoss = false;
+    this.bossPhase = 1;
+    this.stunTimer = 0;
+    this.bossStaggers = 0;
   }
 
   configureFromDef(level, enemyDef) {
@@ -194,12 +199,36 @@ export class Ghost {
     this.phaseCooldown = 1.5;
     this.flinching = false;
 
+    this.isBoss = Boolean(enemyDef?.isBoss);
+    this.bossPhase = 1;
+    this.stunTimer = 0;
+    this.bossStaggers = 0;
+
     this.patrolSpeed = enemyDef?.speed?.patrol ?? arch.patrolSpeed;
     this.chaseSpeed = enemyDef?.speed?.chase ?? arch.chaseSpeed;
     this.sightRange = arch.sightRange;
     this.fovHalfAngle = arch.fovHalfAngle;
     this.awarenessRadius = arch.awarenessRadius;
     this.hearingScale = arch.hearingScale;
+  }
+
+  setBossEnraged() {
+    if (!this.isBoss || this.bossPhase >= 2) return;
+    this.bossPhase = 2;
+    this.patrolSpeed = Math.max(this.patrolSpeed, 92);
+    this.chaseSpeed = Math.max(this.chaseSpeed, 146);
+    this.sightRange = 365;
+    this.awarenessRadius = 155;
+  }
+
+  staggerBoss(duration = 2.8) {
+    if (!this.isBoss) return;
+    this.stunTimer = Math.max(this.stunTimer, duration);
+    this.bossStaggers += 1;
+    this.detectionMeter = 0;
+    this.state = GHOST_STATE.SEARCH;
+    this.stateTimer = 2.4;
+    this.path = [];
   }
 
   configure(level) {
@@ -328,11 +357,36 @@ export class Ghost {
     const prevState = this.state;
     const distToPlayer = Math.hypot(player.x - this.x, player.y - this.y);
 
+    if (this.stunTimer > 0) {
+      this.stunTimer = Math.max(0, this.stunTimer - dt);
+      this.animState = "idle";
+      this.animTimer += dt * 6;
+      this.animFrame = Math.floor(this.animTimer) % 2;
+      return {
+        caughtPlayer: false,
+        distance: distToPlayer,
+        stateChanged: null,
+        fromState: prevState,
+        attack: this.archetype,
+        brokenDoor: null,
+        flinching: false,
+        stunned: true
+      };
+    }
+
     if (this.compromisedSpot) {
       this.compromisedSpot.timer -= dt;
       if (!player.isHiding || this.compromisedSpot.timer <= 0) {
         this.compromisedSpot = null;
       }
+    }
+
+    if (this.isBoss && this.bossPhase === 2 && this.state === GHOST_STATE.PATROL && distToPlayer > 170) {
+      this.state = GHOST_STATE.INVESTIGATE;
+      this.targetX = player.x;
+      this.targetY = player.y;
+      this.stateTimer = 3.2;
+      this.pathRecalcTimer = 0;
     }
 
     const arch = this.archetype;
@@ -683,10 +737,13 @@ export class Ghost {
     ctx.translate(this.x + scuttleX, this.y + hover);
 
     // Archetype-specific eerie aura
-    const auraRadius = isKeeper ? (chasing ? 46 : 38) : (chasing ? 38 : 30);
+    const isEnragedBoss = this.isBoss && this.bossPhase >= 2;
+    const auraRadius = isKeeper ? (chasing || isEnragedBoss ? 52 : 38) : (chasing ? 38 : 30);
     const aura = ctx.createRadialGradient(0, 0, 4, 0, 0, auraRadius);
-    if (isKeeper) {
-      aura.addColorStop(0, chasing ? "rgba(255, 58, 36, 0.56)" : "rgba(224, 92, 42, 0.34)");
+    if (this.stunTimer > 0) {
+      aura.addColorStop(0, "rgba(132, 214, 255, 0.58)");
+    } else if (isKeeper) {
+      aura.addColorStop(0, chasing || isEnragedBoss ? "rgba(255, 58, 36, 0.64)" : "rgba(224, 92, 42, 0.34)");
     } else if (isStudent) {
       aura.addColorStop(0, chasing ? "rgba(116, 178, 240, 0.46)" : "rgba(92, 134, 186, 0.24)");
     } else if (isCrawler) {

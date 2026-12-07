@@ -85,6 +85,15 @@
         </div>
       </header>
 
+      <!-- Final Floor Archive Keeper Boss Banner -->
+      <div id="boss-hud" class="boss-hud hidden" aria-live="polite">
+        <div class="boss-hud-top">
+          <span id="boss-name" class="boss-name">THE ARCHIVE KEEPER</span>
+          <span id="boss-phase-pill" class="boss-phase-pill">Phase I • Stalking Vault</span>
+        </div>
+        <div class="boss-bar"><div id="boss-bar-fill" class="boss-bar-fill"></div></div>
+      </div>
+
       <!-- Contextual Interaction & Stealth Status -->
       <div id="status-pill" class="status-pill hidden">HIDING IN SHADOWS</div>
       <div id="interact-prompt" class="interact-prompt hidden">
@@ -336,14 +345,34 @@
       </div>
     </section>
 
+    <!-- Cinematic Final Sequence Modal -->
+    <section id="screen-cinematic" class="modal-screen cinematic-screen hidden" aria-label="Ending Cinematic Sequence">
+      <div class="cinema-bar top" aria-hidden="true"></div>
+      <canvas id="cinematic-canvas" class="cinematic-canvas"></canvas>
+      <div class="cinematic-hud">
+        <span id="cinematic-ending-tag" class="cinematic-ending-tag">ENDING I</span>
+        <p id="cinematic-caption" class="cinematic-caption"></p>
+        <div class="cinematic-progress-track">
+          <div id="cinematic-progress-fill" class="cinematic-progress-fill"></div>
+        </div>
+        <div class="cinematic-controls">
+          <button id="btn-cinematic-next" class="menu-btn gothic-btn primary small" type="button">Next</button>
+          <button id="btn-cinematic-skip" class="menu-btn gothic-btn small" type="button">Skip</button>
+        </div>
+      </div>
+      <div class="cinema-bar bottom" aria-hidden="true"></div>
+    </section>
+
     <!-- End Screen (Game Over / Escape Victory) -->
     <section id="screen-end" class="modal-screen hidden">
-      <div class="panel compact-panel">
+      <div id="end-panel" class="panel gothic-panel compact-panel end-panel">
+        <div id="end-badge" class="end-badge hidden">ENDING DISCOVERED</div>
         <h2 id="end-title">You Were Claimed</h2>
         <p id="end-message" class="subtitle"></p>
+        <div id="end-stats" class="end-stats hidden"></div>
         <div class="menu-actions vertical">
-          <button id="btn-end-retry" class="menu-btn primary" type="button">Try Again</button>
-          <button id="btn-end-title" class="menu-btn" type="button">Return to Title</button>
+          <button id="btn-end-retry" class="menu-btn gothic-btn primary" type="button">Try Again</button>
+          <button id="btn-end-title" class="menu-btn gothic-btn" type="button">Return to Title</button>
         </div>
       </div>
     </section>

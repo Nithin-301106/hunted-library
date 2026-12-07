@@ -60,7 +60,24 @@ export class UIManager {
     this.objectivesList = document.getElementById("objectives-list");
     this.activeObjFloor = 0;
     this.screenNote = document.getElementById("screen-note");
+    this.screenCinematic = document.getElementById("screen-cinematic");
+    this.cinematicCanvas = document.getElementById("cinematic-canvas");
+    this.cinematicEndingTag = document.getElementById("cinematic-ending-tag");
+    this.cinematicCaption = document.getElementById("cinematic-caption");
+    this.cinematicProgressFill = document.getElementById("cinematic-progress-fill");
+    this.btnCinematicNext = document.getElementById("btn-cinematic-next");
+    this.btnCinematicSkip = document.getElementById("btn-cinematic-skip");
+    this._cinemaRaf = null;
+    this._cinemaTimer = null;
+
     this.screenEnd = document.getElementById("screen-end");
+    this.endPanel = document.getElementById("end-panel");
+    this.endBadge = document.getElementById("end-badge");
+    this.endStats = document.getElementById("end-stats");
+
+    this.bossHud = document.getElementById("boss-hud");
+    this.bossPhasePill = document.getElementById("boss-phase-pill");
+    this.bossBarFill = document.getElementById("boss-bar-fill");
 
     this.touchControls = document.getElementById("touch-controls");
     this.btnTouchSprint = document.getElementById("btn-touch-sprint");
@@ -100,6 +117,9 @@ export class UIManager {
   }
 
   showTitle() {
+    this.stopCinematic();
+    if (this.screenCinematic) this.screenCinematic.classList.add("hidden");
+    if (this.bossHud) this.bossHud.classList.add("hidden");
     this.hud.classList.add("hidden");
     if (this.gameCanvas) this.gameCanvas.classList.remove("sanity-distort", "sanity-panic");
     if (this.fearOverlay) this.fearOverlay.classList.remove("sanity-mid", "sanity-high");
@@ -194,6 +214,8 @@ export class UIManager {
   }
 
   showHUD() {
+    this.stopCinematic();
+    if (this.screenCinematic) this.screenCinematic.classList.add("hidden");
     this.screenTitle.classList.add("hidden");
     this.screenSettings.classList.add("hidden");
     this.screenInstructions.classList.add("hidden");
@@ -233,7 +255,7 @@ export class UIManager {
     this.btnAudio.textContent = muted ? "Sound: Off" : "Sound: On";
   }
 
-  updateHUD(player, level, inventory, ghostDistance, promptText, canHideNearby = false, objectives = null) {
+  updateHUD(player, level, inventory, ghostDistance, promptText, canHideNearby = false, objectives = null, boss = null) {
     this.barHealth.style.width = `${Math.max(0, player.health)}%`;
     this.barSanity.style.width = `${Math.max(0, player.sanity)}%`;
     this.barStamina.style.width = `${Math.max(0, player.stamina)}%`;
@@ -337,6 +359,29 @@ export class UIManager {
         this.screenPause.classList.contains("hidden");
       this.gameCanvas.classList.toggle("sanity-distort", noModal && lowSan);
       this.gameCanvas.classList.toggle("sanity-panic", noModal && critSan);
+    }
+
+    if (this.bossHud) {
+      if (boss) {
+        this.bossHud.classList.remove("hidden");
+        const isStaggered = boss.stunTimer > 0;
+        const isEnraged = boss.bossPhase >= 2;
+        this.bossHud.classList.toggle("enraged", isEnraged && !isStaggered);
+        this.bossHud.classList.toggle("staggered", isStaggered);
+        if (this.bossPhasePill) {
+          this.bossPhasePill.textContent = isStaggered
+            ? `Staggered (${boss.stunTimer.toFixed(1)}s)`
+            : isEnraged
+              ? "Phase II • Unleashed!"
+              : "Phase I • Vault Warden";
+        }
+        if (this.bossBarFill) {
+          const pct = isStaggered ? 35 : Math.max(15, 100 - boss.bossStaggers * 25);
+          this.bossBarFill.style.width = `${pct}%`;
+        }
+      } else {
+        this.bossHud.classList.add("hidden");
+      }
     }
   }
 
@@ -583,11 +628,235 @@ export class UIManager {
     }
   }
 
-  showEndScreen(victory, message, hasCheckpoint = false) {
+  stopCinematic() {
+    if (this._cinemaRaf) {
+      cancelAnimationFrame(this._cinemaRaf);
+      this._cinemaRaf = null;
+    }
+    if (this._cinemaTimer) {
+      clearInterval(this._cinemaTimer);
+      this._cinemaTimer = null;
+    }
+  }
+
+  playCinematicEnding(endingId, onComplete) {
+    if (!this.screenCinematic || !this.cinematicCanvas) {
+      if (onComplete) onComplete();
+      return;
+    }
+
+    const SCRIPTS = {
+      normal: {
+        tag: "Ending I • Normal Escape",
+        accent: "#f0cf65",
+        beats: [
+          "The iron Courtyard Gate groans apart. Cold midnight rain lashes your face as you stumble across the threshold.",
+          "Behind you, heavy iron footsteps shake the vestibule. A crimson lantern slams violently against barred glass.",
+          "The gate holds—barely. Inside, faint silhouettes glide back between endless towering stacks.",
+          "You escaped with your life, yet the curfew curse inside Hunted Library still awaits the next victim."
+        ]
+      },
+      sacrifice: {
+        tag: "Ending II • The Sacrifice",
+        accent: "#ff9b54",
+        beats: [
+          "Instead of fleeing into the rain, you turn back toward the burning crimson gaze inside the Sanctuary hall.",
+          "You drive your flashlight beam into the Binding Brazier. Golden chains erupt from the obsidian flagstones.",
+          "Your lantern's final spark engulfs The Archive Keeper—turning rage and curse into silent drifting ash.",
+          "At first dawn, every trapped soul walks free through the open gate, while one gentle ember guards the Vault."
+        ]
+      },
+      secret_truth: {
+        tag: "Ending III • The Secret Truth",
+        accent: "#8fe3ff",
+        beats: [
+          "Uniting all five Forbidden Volumes before the Courtyard Gate, you speak the forgotten Architect's true name.",
+          "The black Obsidian Seal shatters into silver dust. The Archive Keeper lowers his lantern and bows his head.",
+          "Across all four wings, weeping readers and shadowed scholars dissolve peacefully into starlit rain.",
+          "The 1894 curse breaks at its root—and you walk into clearing dawn carrying the Library's true history."
+        ]
+      }
+    };
+
+    const script = SCRIPTS[endingId] || SCRIPTS.normal;
+    let beatIdx = 0;
+
+    this.stopCinematic();
+    this.hud.classList.add("hidden");
+    this.screenTitle.classList.add("hidden");
+    this.screenEnd.classList.add("hidden");
+    this.clearCanvasDistortion();
+    this.screenCinematic.classList.remove("hidden");
+
+    const finish = () => {
+      this.stopCinematic();
+      this.screenCinematic.classList.add("hidden");
+      if (onComplete) onComplete();
+    };
+
+    const syncBeat = () => {
+      this.cinematicEndingTag.textContent = `${script.tag} (${beatIdx + 1}/${script.beats.length})`;
+      this.cinematicCaption.textContent = script.beats[beatIdx];
+      this.cinematicProgressFill.style.width = `${((beatIdx + 1) / script.beats.length) * 100}%`;
+      this.btnCinematicNext.textContent =
+        beatIdx + 1 >= script.beats.length ? "Continue" : "Next";
+    };
+
+    const advance = () => {
+      if (beatIdx + 1 < script.beats.length) {
+        beatIdx += 1;
+        syncBeat();
+      } else {
+        finish();
+      }
+    };
+
+    this.btnCinematicNext.onclick = advance;
+    this.btnCinematicSkip.onclick = finish;
+    syncBeat();
+
+    this._cinemaTimer = setInterval(advance, 4200);
+
+    const ctx = this.cinematicCanvas.getContext("2d");
+    const rain = Array.from({ length: 48 }, (_, i) => ({
+      x: (i * 73) % 960,
+      y: (i * 41) % 540,
+      spd: 240 + (i % 5) * 40
+    }));
+
+    const startTs = performance.now();
+    const renderFrame = (now) => {
+      const elapsed = (now - startTs) / 1000;
+      const rect = this.cinematicCanvas.getBoundingClientRect();
+      const w = Math.max(480, Math.round(rect.width || 960));
+      const h = Math.max(270, Math.round(rect.height || 540));
+      if (this.cinematicCanvas.width !== w || this.cinematicCanvas.height !== h) {
+        this.cinematicCanvas.width = w;
+        this.cinematicCanvas.height = h;
+      }
+
+      ctx.fillStyle = "#040308";
+      ctx.fillRect(0, 0, w, h);
+
+      // Center atmospheric glow by ending type
+      const cx = w * 0.5;
+      const cy = h * 0.42;
+      const g = ctx.createRadialGradient(cx, cy, 12, cx, cy, Math.max(w, h) * 0.45);
+      if (endingId === "secret_truth") {
+        g.addColorStop(0, "rgba(110, 200, 248, 0.36)");
+        g.addColorStop(0.55, "rgba(214, 168, 90, 0.14)");
+      } else if (endingId === "sacrifice") {
+        g.addColorStop(0, "rgba(246, 138, 56, 0.42)");
+        g.addColorStop(0.55, "rgba(168, 28, 46, 0.18)");
+      } else {
+        g.addColorStop(0, "rgba(182, 34, 48, 0.32)");
+        g.addColorStop(0.55, "rgba(68, 74, 96, 0.16)");
+      }
+      g.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+
+      // Silhouetted gothic archway bars
+      ctx.strokeStyle = "rgba(38, 34, 46, 0.9)";
+      ctx.lineWidth = 5;
+      for (let bx = cx - 80; bx <= cx + 80; bx += 20) {
+        ctx.beginPath();
+        ctx.moveTo(bx, cy - 95);
+        ctx.lineTo(bx, cy + 75);
+        ctx.stroke();
+      }
+
+      // Unique ending centerpiece
+      if (endingId === "secret_truth") {
+        for (let b = 0; b < 5; b++) {
+          const ang = elapsed * 0.8 + (Math.PI * 2 * b) / 5;
+          const bx = cx + Math.cos(ang) * 76;
+          const by = cy - 10 + Math.sin(ang) * 32;
+          ctx.fillStyle = "#8fe3ff";
+          ctx.fillRect(bx - 6, by - 8, 12, 16);
+          ctx.strokeStyle = "#f0cf65";
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(bx - 6, by - 8, 12, 16);
+        }
+      } else if (endingId === "sacrifice") {
+        const pulse = 18 + Math.sin(elapsed * 5) * 5;
+        ctx.fillStyle = "rgba(255, 198, 96, 0.85)";
+        ctx.beginPath();
+        ctx.arc(cx, cy - 10, pulse, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        const sway = Math.sin(elapsed * 2.5) * 6;
+        ctx.fillStyle = "rgba(240, 82, 42, 0.85)";
+        ctx.beginPath();
+        ctx.arc(cx + sway, cy - 8, 12, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Drifting rain / embers
+      ctx.strokeStyle = endingId === "sacrifice" ? "rgba(255, 188, 96, 0.35)" : "rgba(176, 196, 224, 0.25)";
+      ctx.lineWidth = 1.2;
+      for (const r of rain) {
+        const ry = (r.y + elapsed * r.spd) % h;
+        const rx = (r.x + elapsed * 32) % w;
+        ctx.beginPath();
+        ctx.moveTo(rx, ry);
+        ctx.lineTo(rx - 3, ry + 10);
+        ctx.stroke();
+      }
+
+      this._cinemaRaf = requestAnimationFrame(renderFrame);
+    };
+    this._cinemaRaf = requestAnimationFrame(renderFrame);
+  }
+
+  showEndScreen(victory, message, hasCheckpoint = false, stats = null) {
+    this.stopCinematic();
+    if (this.screenCinematic) this.screenCinematic.classList.add("hidden");
+    if (this.bossHud) this.bossHud.classList.add("hidden");
     this.hud.classList.add("hidden");
     this.clearCanvasDistortion();
-    this.endTitle.textContent = victory ? "You Escaped the Library" : "Claimed by the Stacks";
+
+    const TITLES = {
+      normal: "Normal Escape",
+      sacrifice: "The Sacrifice of Light",
+      secret_truth: "The Secret Truth Uncovered"
+    };
+    const BADGES = {
+      normal: "Ending I • Normal Escape",
+      sacrifice: "Ending II • Sacrifice",
+      secret_truth: "Ending III • Secret Truth"
+    };
+
+    const endingId = stats?.endingId;
+    if (this.endPanel) {
+      this.endPanel.classList.toggle("end-victory", Boolean(victory));
+      this.endPanel.classList.toggle("end-defeat", !victory);
+    }
+    if (this.endBadge) {
+      if (victory && endingId) {
+        this.endBadge.textContent = `${BADGES[endingId] || "Victory"} (${stats.endingsDiscovered || 1}/3 Endings)`;
+        this.endBadge.classList.remove("hidden");
+      } else {
+        this.endBadge.textContent = "Expedition Fallen";
+        this.endBadge.classList.remove("hidden");
+      }
+    }
+
+    this.endTitle.textContent = victory ? (TITLES[endingId] || "You Escaped the Library") : "Claimed by the Stacks";
     this.endMessage.textContent = message;
+
+    if (this.endStats && stats) {
+      this.endStats.classList.remove("hidden");
+      this.endStats.innerHTML = `
+        <div class="end-stat-box">Chapter<strong>${stats.levelName || "-"}</strong></div>
+        <div class="end-stat-box">Ancient Books<strong>${stats.booksCollected ?? 0} / ${stats.totalBooks ?? 5}</strong></div>
+        <div class="end-stat-box">Objectives<strong>${stats.objectivesDone ?? 0} / ${stats.objectivesTotal ?? 40}</strong></div>
+        <div class="end-stat-box">Puzzles Solved<strong>${stats.puzzlesSolved ?? 0} / 10</strong></div>
+      `;
+    } else if (this.endStats) {
+      this.endStats.classList.add("hidden");
+    }
+
     const retryBtn = document.getElementById("btn-end-retry");
     if (retryBtn) {
       retryBtn.textContent = victory ? "Play Again" : hasCheckpoint ? "Retry Checkpoint" : "Try Again";
