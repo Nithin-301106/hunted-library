@@ -36,6 +36,7 @@ class HuntedLibraryApp {
       joystickBase: document.getElementById("joystick-base"),
       joystickKnob: document.getElementById("joystick-knob"),
       btnFlashlight: document.getElementById("btn-touch-flashlight"),
+      btnHide: document.getElementById("btn-touch-hide"),
       btnSprint: document.getElementById("btn-touch-sprint"),
       btnInteract: document.getElementById("btn-touch-interact")
     });

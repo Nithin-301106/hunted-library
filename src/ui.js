@@ -34,6 +34,7 @@ export class UIManager {
     this.touchControls = document.getElementById("touch-controls");
     this.btnTouchSprint = document.getElementById("btn-touch-sprint");
     this.btnTouchFlashlight = document.getElementById("btn-touch-flashlight");
+    this.btnTouchHide = document.getElementById("btn-touch-hide");
     this.menuStatusMsg = document.getElementById("menu-status-msg");
 
     this.inventoryGrid = document.getElementById("inventory-grid");
@@ -124,7 +125,7 @@ export class UIManager {
     this.btnAudio.textContent = muted ? "Sound: Off" : "Sound: On";
   }
 
-  updateHUD(player, level, inventory, ghostDistance, promptText) {
+  updateHUD(player, level, inventory, ghostDistance, promptText, canHideNearby = false) {
     this.barHealth.style.width = `${Math.max(0, player.health)}%`;
     this.barSanity.style.width = `${Math.max(0, player.sanity)}%`;
     this.barStamina.style.width = `${Math.max(0, player.stamina)}%`;
@@ -145,6 +146,10 @@ export class UIManager {
       this.btnTouchFlashlight.classList.toggle("empty", isEmpty);
       this.btnTouchFlashlight.setAttribute("aria-pressed", isLit ? "true" : "false");
     }
+    if (this.btnTouchHide) {
+      this.btnTouchHide.classList.toggle("hiding", Boolean(player.isHiding));
+      this.btnTouchHide.classList.toggle("hide-ready", !player.isHiding && canHideNearby);
+    }
 
     this.floorBadge.textContent = level.currentDef.name;
     this.objectiveBanner.textContent = level.doorUnlocked
@@ -153,6 +158,12 @@ export class UIManager {
     this.inventoryCount.textContent = String(inventory.getTotalCount());
 
     this.statusPill.classList.toggle("hidden", !player.isHiding);
+    if (player.isHiding) {
+      this.statusPill.textContent =
+        player.hidingSpot?.kind === "locker"
+          ? "HIDING IN LOCKER (HIDE / ACT to exit)"
+          : "HIDING IN SHADOWED ALCOVE";
+    }
 
     if (promptText) {
       this.interactPrompt.classList.remove("hidden");

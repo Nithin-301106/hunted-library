@@ -3,11 +3,12 @@
  * Supports simultaneous multi-touch (e.g. moving with left thumb while sprinting/interacting with right thumb).
  */
 export class ControlsManager {
-  constructor({ joystickZone, joystickBase, joystickKnob, btnFlashlight, btnSprint, btnInteract }) {
+  constructor({ joystickZone, joystickBase, joystickKnob, btnFlashlight, btnHide, btnSprint, btnInteract }) {
     this.joystickZone = joystickZone;
     this.joystickBase = joystickBase;
     this.joystickKnob = joystickKnob;
     this.btnFlashlight = btnFlashlight;
+    this.btnHide = btnHide;
     this.btnSprint = btnSprint;
     this.btnInteract = btnInteract;
 
@@ -26,6 +27,7 @@ export class ControlsManager {
     this.touchSprint = false;
 
     this.pendingFlashlight = false;
+    this.pendingHide = false;
     this.pendingInteract = false;
     this.pendingInventory = false;
     this.pendingPause = false;
@@ -102,6 +104,7 @@ export class ControlsManager {
 
       if (!wasDown) {
         if (e.code === "KeyF") this.pendingFlashlight = true;
+        if (e.code === "KeyH" || e.code === "KeyC") this.pendingHide = true;
         if (e.code === "KeyE" || e.code === "Space") this.pendingInteract = true;
         if (e.code === "KeyI" || e.code === "Tab") this.pendingInventory = true;
         if (e.code === "Escape" || e.code === "KeyP") this.pendingPause = true;
@@ -187,6 +190,12 @@ export class ControlsManager {
     this._bindTapButton(this.btnFlashlight, () => {
       this.pendingFlashlight = true;
     });
+
+    if (this.btnHide) {
+      this._bindTapButton(this.btnHide, () => {
+        this.pendingHide = true;
+      });
+    }
 
     this._bindTapButton(this.btnInteract, () => {
       this.pendingInteract = true;
@@ -361,6 +370,12 @@ export class ControlsManager {
     return v;
   }
 
+  consumeHide() {
+    const v = this.pendingHide;
+    this.pendingHide = false;
+    return v;
+  }
+
   consumeInteract() {
     const v = this.pendingInteract;
     this.pendingInteract = false;
@@ -387,6 +402,7 @@ export class ControlsManager {
 
   resetTransient() {
     this.pendingFlashlight = false;
+    this.pendingHide = false;
     this.pendingInteract = false;
     this.pendingInventory = false;
     this.pendingPause = false;

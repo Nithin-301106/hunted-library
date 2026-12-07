@@ -9,10 +9,38 @@ export const TILE_REGISTRY = {
   L: { category: "floor", solid: false, opaque: false, tileIndex: 0, emitsLight: true },
   H: { category: "stealth", solid: false, opaque: false, tileIndex: 7, hidingSpot: true },
   "#": { category: "wall", solid: true, opaque: true, tileIndex: 2, hitbox: { padX: 0, padY: 0 } },
-  B: { category: "bookshelf", solid: true, opaque: true, tileIndex: 3, hitbox: { padX: 1, padY: 1 } },
+  B: { category: "bookshelf", solid: true, opaque: true, tileIndex: 3, hitbox: { padX: 1, padY: 1 }, interactive: true },
   T: { category: "furniture", solid: true, opaque: false, tileIndex: 4, hitbox: { padX: 4, padY: 5 } },
   X: { category: "obstacle", solid: true, opaque: false, tileIndex: 5, hitbox: { padX: 6, padY: 6 } },
   K: { category: "furniture", solid: true, opaque: true, tileIndex: 6, hitbox: { padX: 3, padY: 3 } },
+  U: { category: "cupboard", solid: true, opaque: true, tileIndex: 12, hitbox: { padX: 3, padY: 3 }, interactive: true },
+  O: {
+    category: "locker",
+    solid: true,
+    opaque: true,
+    tileIndex: 13,
+    hitbox: { padX: 3, padY: 3 },
+    hidingSpot: true,
+    interactive: true
+  },
+  d: {
+    category: "interior_door",
+    solidWhenClosed: true,
+    opaqueWhenClosed: true,
+    tileIndexClosed: 10,
+    tileIndexOpen: 11,
+    hitbox: { padX: 0, padY: 0 },
+    interactive: true
+  },
+  S: {
+    category: "secret_passage",
+    solidWhenClosed: true,
+    opaqueWhenClosed: true,
+    tileIndexClosed: 14,
+    tileIndexOpen: 0,
+    hitbox: { padX: 1, padY: 1 },
+    interactive: true
+  },
   D: {
     category: "door",
     solidWhenLocked: true,
@@ -34,9 +62,11 @@ export class TileMap {
     this.rows = 0;
     this.cols = 0;
     this.doorUnlocked = false;
+    this.openTiles = new Set();
     this.sconces = [];
     this.alcoves = [];
     this.doors = [];
+    this.lockers = [];
   }
 
   static validateDefinition(def) {
@@ -84,16 +114,18 @@ export class TileMap {
     return { map, def };
   }
 
-  load(mapRows, doorUnlocked = false) {
+  load(mapRows, doorUnlocked = false, openTileKeys = []) {
     TileMap.validateDefinition({ map: mapRows });
     this.grid = mapRows.map((row) => row.split(""));
     this.rows = this.grid.length;
     this.cols = this.grid[0].length;
     this.doorUnlocked = Boolean(doorUnlocked);
+    this.openTiles = new Set(openTileKeys || []);
 
     this.sconces = [];
     this.alcoves = [];
     this.doors = [];
+    this.lockers = [];
 
     for (let r = 0; r < this.rows; r++) {
       for (let c = 0; c < this.cols; c++) {
@@ -102,8 +134,28 @@ export class TileMap {
         if (ch === "L") this.sconces.push(center);
         if (ch === "H") this.alcoves.push({ col: c, row: r, ...center });
         if (ch === "D") this.doors.push({ col: c, row: r, ...center });
+        if (ch === "O") this.lockers.push({ col: c, row: r, ...center });
       }
     }
+  }
+
+  isTileOpen(col, row) {
+    return this.openTiles.has(`${col},${row}`);
+  }
+
+  setTileOpen(col, row, open) {
+    const key = `${col},${row}`;
+    if (open) {
+      this.openTiles.add(key);
+    } else {
+      this.openTiles.delete(key);
+    }
+  }
+
+  toggleTileOpen(col, row) {
+    const next = !this.isTileOpen(col, row);
+    this.setTileOpen(col, row, next);
+    return next;
   }
 
   getWorldWidth() {
@@ -141,6 +193,7 @@ export class TileMap {
     const meta = this.getTileMeta(col, row);
     if (meta.solid) return true;
     if (meta.solidWhenLocked && !this.doorUnlocked) return true;
+    if (meta.solidWhenClosed && !this.isTileOpen(col, row)) return true;
     return false;
   }
 
@@ -148,6 +201,7 @@ export class TileMap {
     const meta = this.getTileMeta(col, row);
     if (meta.opaque) return true;
     if (meta.opaqueWhenLocked && !this.doorUnlocked) return true;
+    if (meta.opaqueWhenClosed && !this.isTileOpen(col, row)) return true;
     return false;
   }
 

@@ -28,6 +28,7 @@ export class Player {
 
     this.flashlightOn = true;
     this.isHiding = false;
+    this.hidingSpot = null;
     this.isMoving = false;
     this.isSprinting = false;
     this.exhausted = false;
@@ -48,6 +49,7 @@ export class Player {
     this.battery = 100;
     this.flashlightOn = true;
     this.isHiding = false;
+    this.hidingSpot = null;
     this.exhausted = false;
     this.noiseRadius = 0;
     this.noiseRipples = [];
@@ -64,6 +66,46 @@ export class Player {
     this.y = y;
     this.vx = 0;
     this.vy = 0;
+    this.hidingSpot = null;
+    this.isHiding = false;
+  }
+
+  enterHideSpot(spot) {
+    this.hidingSpot = {
+      ...spot,
+      prevX: this.x,
+      prevY: this.y
+    };
+    this.vx = 0;
+    this.vy = 0;
+    this.isMoving = false;
+    this.isSprinting = false;
+    this.noiseRadius = 0;
+    this.flashlightOn = false;
+    this.isHiding = true;
+    this.x = spot.x;
+    this.y = spot.y;
+  }
+
+  exitHideSpot(level = null) {
+    if (!this.hidingSpot) {
+      this.isHiding = false;
+      return;
+    }
+    if (this.hidingSpot.kind === "locker") {
+      const targetX = this.hidingSpot.prevX ?? this.x;
+      const targetY = this.hidingSpot.prevY ?? this.y;
+      if (level) {
+        const resolved = level.resolveCircleCollision(targetX, targetY, this.radius);
+        this.x = resolved.x;
+        this.y = resolved.y;
+      } else {
+        this.x = targetX;
+        this.y = targetY;
+      }
+    }
+    this.hidingSpot = null;
+    this.isHiding = false;
   }
 
   rechargeBattery(amount) {
@@ -85,6 +127,28 @@ export class Player {
 
     const move = controls.getMovement();
     const moveMag = Math.hypot(move.x, move.y);
+
+    // Handle active hiding spot state
+    if (this.hidingSpot) {
+      if (this.flashlightOn) {
+        this.exitHideSpot(level);
+      } else if (this.hidingSpot.kind === "alcove" && moveMag > 0.35) {
+        this.exitHideSpot(level);
+      } else {
+        this.isMoving = false;
+        this.isSprinting = false;
+        this.noiseRadius = 0;
+        this.vx = 0;
+        this.vy = 0;
+        this.isHiding = true;
+        this.stamina = Math.min(100, this.stamina + 20 * dt);
+        this.animState = "idle";
+        this.animTimer += dt * 1.6;
+        this.animFrame = Math.floor(this.animTimer) % 2;
+        return;
+      }
+    }
+
     this.isMoving = moveMag > 0.05;
 
     const canSprint = !this.exhausted && this.stamina > 0.5;
@@ -189,8 +253,8 @@ export class Player {
       this.animFrame = Math.floor(this.animTimer) % 2;
     }
 
-    // Check stealth hiding alcove
-    this.isHiding = level.isInsideAlcove(this.x, this.y) && !this.flashlightOn;
+    // Check stealth hiding alcove (also auto-hides when standing still/dark inside an alcove)
+    this.isHiding = Boolean(this.hidingSpot) || (level.isInsideAlcove(this.x, this.y) && !this.flashlightOn);
 
     // Flashlight battery drain
     if (this.flashlightOn) {
@@ -217,8 +281,10 @@ export class Player {
 
     if (this.invulnTimer > 0 && Math.floor(time * 16) % 2 === 0) {
       ctx.globalAlpha = 0.45;
+    } else if (this.hidingSpot?.kind === "locker") {
+      ctx.globalAlpha = 0.18;
     } else if (this.isHiding) {
-      ctx.globalAlpha = 0.52;
+      ctx.globalAlpha = 0.48;
     }
 
     // Running footstep noise ripples

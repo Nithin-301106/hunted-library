@@ -59,7 +59,7 @@ export class Renderer {
   }
 
   drawCachedStaticLevel(level, tilesetImg = null) {
-    const cacheKey = `${level.floorIndex}_${level.doorUnlocked ? 1 : 0}_${tilesetImg ? 1 : 0}`;
+    const cacheKey = `${level.floorIndex}_${level.staticVersion}_${tilesetImg ? 1 : 0}`;
     const worldW = level.getWorldWidth();
     const worldH = level.getWorldHeight();
 

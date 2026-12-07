@@ -10,19 +10,19 @@ const FLOOR_DEFS = [
     objective: "Find the 3 Torn Pages and unlock the Archive Door",
     map: [
       "########################",
-      "#L..C...B......B...C..L#",
-      "#.BBBBB.B.BBBB.B.BBBBB.#",
+      "#L..C.O.BU....UB.O.C..L#",
+      "#.BBBBB.B.BSBB.B.BBBBB.#",
       "#...H...C...T..C...H...#",
-      "#.BB.BBBBB.CC.BBBBB.BB.#",
+      "#.BBdBBBBB.CC.BBBBBdBB.#",
       "#...C.X....CC....X.C...#",
-      "#..B.BB.BB.CC.BB.BB.B..#",
+      "#..B.SB.BB.CC.BB.BB.B..#",
       "#L.C....H..CC..H....C.D#",
       "#..B.BB.BB.CC.BB.BB.B..#",
       "#...C.T....CC....T.C...#",
-      "#.BB.BBBBB.CC.BBBBB.BB.#",
+      "#.BBdBBBBB.CC.BBBBB.BB.#",
       "#...H...C...K..C...H...#",
       "#.BBBBB.B.BBBB.B.BBBBB.#",
-      "#L..C.X.C......C.X.C..L#",
+      "#L..C.X.CU.O...C.X.C..L#",
       "########################"
     ],
     playerSpawn: { col: 2, row: 7 },
@@ -70,19 +70,19 @@ const FLOOR_DEFS = [
     objective: "Find the Ashen Rune Tablet and unseal the Courtyard Exit",
     map: [
       "########################",
-      "#L..C..B........B..C..L#",
-      "#.BBBB.B.BBBBBB.B.BBBB.#",
+      "#L..C.OB.......UB..C..L#",
+      "#.BBBB.B.BBSBBB.B.BBBB.#",
       "#...H..C...H....C..H...#",
-      "#.B.BB.BBBB.BB.BBBB.BB.#",
+      "#.BdBB.BBBB.BB.BBBBdBB.#",
       "#...C..T...C....X..C...#",
       "#.BBBB.BB.B..B.BB.BBBB.#",
       "#L..H..C....K...C..H..D#",
       "#.BBBB.BB.B..B.BB.BBBB.#",
       "#...C..X...C....T..C...#",
-      "#.B.BB.BBBB.BB.BBBB.BB.#",
+      "#.BdBB.BBBB.BB.BBBB.BB.#",
       "#...H..C...H....C..H...#",
-      "#.BBBB.B.BBBBBB.B.BBBB.#",
-      "#L..C..B........B..C..L#",
+      "#.BBBB.B.BBSBBB.B.BBBB.#",
+      "#L..C.UB...O....B..C..L#",
       "########################"
     ],
     playerSpawn: { col: 2, row: 7 },
@@ -143,6 +143,8 @@ export class LevelManager {
     this.items = [];
     this.notes = [];
     this.doorUnlocked = false;
+    this.searchedTiles = new Set();
+    this.staticVersion = 0;
   }
 
   getFloorCount() {
@@ -171,13 +173,15 @@ export class LevelManager {
     this.currentDef = def;
     const unlocked = Boolean(savedState?.doorUnlocked);
 
-    this.tileMap.load(def.map, unlocked);
+    this.tileMap.load(def.map, unlocked, savedState?.openTileKeys || []);
     this.grid = this.tileMap.grid;
     this.rows = this.tileMap.rows;
     this.cols = this.tileMap.cols;
     this.sconces = this.tileMap.sconces;
     this.alcoves = this.tileMap.alcoves;
     this.doorUnlocked = unlocked;
+    this.searchedTiles = new Set(savedState?.searchedTileKeys || []);
+    this.staticVersion++;
 
     const collectedSet = new Set(savedState?.collectedItemKeys || []);
     const readSet = new Set(savedState?.readNoteIds || []);
@@ -255,6 +259,69 @@ export class LevelManager {
   unlockDoor() {
     this.doorUnlocked = true;
     this.tileMap.doorUnlocked = true;
+    this.staticVersion++;
+  }
+
+  toggleTileOpen(col, row) {
+    const opened = this.tileMap.toggleTileOpen(col, row);
+    this.staticVersion++;
+    return opened;
+  }
+
+  isTileOpen(col, row) {
+    return this.tileMap.isTileOpen(col, row);
+  }
+
+  isSearched(col, row) {
+    return this.searchedTiles.has(`${col},${row}`);
+  }
+
+  markSearched(col, row) {
+    this.searchedTiles.add(`${col},${row}`);
+  }
+
+  findNearbyInteractiveTile(x, y, maxDist = 48, allowedTypes = ["d", "S", "U", "B"]) {
+    const center = this.worldToTile(x, y);
+    let best = null;
+    let bestDist = Infinity;
+
+    for (let r = center.row - 1; r <= center.row + 1; r++) {
+      for (let c = center.col - 1; c <= center.col + 1; c++) {
+        const ch = this.getTile(c, r);
+        if (!allowedTypes.includes(ch)) continue;
+        const pos = this.tileToWorld(c, r);
+        const dist = Math.hypot(pos.x - x, pos.y - y);
+        if (dist <= maxDist && dist < bestDist) {
+          bestDist = dist;
+          best = { type: ch, col: c, row: r, x: pos.x, y: pos.y, dist };
+        }
+      }
+    }
+    return best;
+  }
+
+  findNearbyHideSpot(x, y, maxDist = 52) {
+    const under = this.worldToTile(x, y);
+    if (this.getTile(under.col, under.row) === "H") {
+      const pos = this.tileToWorld(under.col, under.row);
+      return { kind: "alcove", col: under.col, row: under.row, ...pos };
+    }
+
+    let best = null;
+    let bestDist = Infinity;
+    for (let r = under.row - 1; r <= under.row + 1; r++) {
+      for (let c = under.col - 1; c <= under.col + 1; c++) {
+        const ch = this.getTile(c, r);
+        if (ch !== "H" && ch !== "O") continue;
+        const pos = this.tileToWorld(c, r);
+        const dist = Math.hypot(pos.x - x, pos.y - y);
+        if (dist <= maxDist && dist < bestDist) {
+          bestDist = dist;
+          best = { kind: ch === "O" ? "locker" : "alcove", col: c, row: r, ...pos };
+        }
+      }
+    }
+    return best;
   }
 
   getDoorWorldPos() {
@@ -265,6 +332,8 @@ export class LevelManager {
     return {
       floorIndex: this.floorIndex,
       doorUnlocked: this.doorUnlocked,
+      openTileKeys: Array.from(this.tileMap.openTiles),
+      searchedTileKeys: Array.from(this.searchedTiles),
       collectedItemKeys: this.items.filter((i) => i.collected).map((i) => i.key),
       readNoteIds: this.notes.filter((n) => n.read).map((n) => n.id)
     };
@@ -280,14 +349,21 @@ export class LevelManager {
           const x = c * TILE_SIZE;
           const y = r * TILE_SIZE;
           const meta = this.tileMap.getTileMeta(c, r);
-          const tileIdx = ch === "D"
-            ? (this.doorUnlocked ? meta.tileIndexOpen : meta.tileIndexLocked)
-            : (meta.tileIndex ?? 0);
+          let tileIdx = meta.tileIndex ?? 0;
+
+          if (ch === "D") {
+            tileIdx = this.doorUnlocked ? meta.tileIndexOpen : meta.tileIndexLocked;
+          } else if (ch === "d" || ch === "S") {
+            tileIdx = this.isTileOpen(c, r) ? meta.tileIndexOpen : meta.tileIndexClosed;
+          }
 
           ctx.drawImage(tilesetImg, tileIdx * 16, 0, 16, 16, x, y, TILE_SIZE, TILE_SIZE);
 
-          // Cast subtle dark shadow downward from tall structures
-          if (ch === "#" || ch === "B" || ch === "K") {
+          // Cast subtle dark shadow downward from tall closed structures
+          const isTallClosed =
+            ch === "#" || ch === "B" || ch === "K" || ch === "U" || ch === "O" ||
+            (ch === "S" && !this.isTileOpen(c, r));
+          if (isTallClosed) {
             ctx.fillStyle = "rgba(0, 0, 0, 0.34)";
             ctx.fillRect(x, y + TILE_SIZE, TILE_SIZE, 6);
           }
@@ -362,6 +438,31 @@ export class LevelManager {
           ctx.fillRect(x + 3, y + 2, TILE_SIZE - 6, TILE_SIZE - 4);
           ctx.fillStyle = "#2c363e";
           ctx.fillRect(x + 7, y + 6, TILE_SIZE - 14, TILE_SIZE - 14);
+        } else if (ch === "U") {
+          ctx.fillStyle = "#2b1912";
+          ctx.fillRect(x + 3, y + 3, TILE_SIZE - 6, TILE_SIZE - 6);
+          ctx.strokeStyle = "#5c3b28";
+          ctx.strokeRect(x + 6, y + 6, TILE_SIZE / 2 - 7, TILE_SIZE - 12);
+          ctx.strokeRect(x + TILE_SIZE / 2 + 1, y + 6, TILE_SIZE / 2 - 7, TILE_SIZE - 12);
+        } else if (ch === "O") {
+          ctx.fillStyle = "#2d3238";
+          ctx.fillRect(x + 3, y + 3, TILE_SIZE - 6, TILE_SIZE - 6);
+          ctx.fillStyle = "#48515c";
+          ctx.fillRect(x + 8, y + 8, TILE_SIZE - 16, 6);
+          ctx.fillStyle = "#9e1e2c";
+          ctx.fillRect(x + 21, y + 26, 6, 4);
+        } else if (ch === "d") {
+          if (!this.isTileOpen(c, r)) {
+            ctx.fillStyle = "#3e2418";
+            ctx.fillRect(x + 2, y + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+            ctx.fillStyle = "#c9b38c";
+            ctx.fillRect(x + TILE_SIZE - 12, y + TILE_SIZE / 2 - 2, 5, 4);
+          }
+        } else if (ch === "S" && !this.isTileOpen(c, r)) {
+          ctx.fillStyle = "#241410";
+          ctx.fillRect(x + 1, y + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+          ctx.fillStyle = "#a31c2b";
+          ctx.fillRect(x + 16, y + 8, 6, 12);
         } else if (ch === "D") {
           ctx.fillStyle = this.doorUnlocked ? "#163326" : "#381218";
           ctx.fillRect(x + 2, y + 2, TILE_SIZE - 4, TILE_SIZE - 4);

@@ -28,6 +28,7 @@ export class Ghost {
     this.chaseSpeed = 132;
     this.sightRange = 290;
     this.hearingRange = 230;
+    this.compromisedSpot = null;
   }
 
   configure(level) {
@@ -42,19 +43,49 @@ export class Ghost {
     this.targetY = this.waypoints[0]?.y ?? this.y;
     this.state = GHOST_STATE.PATROL;
     this.stateTimer = 0;
+    this.compromisedSpot = null;
     this.patrolSpeed = def.ghostSpeed.patrol;
     this.chaseSpeed = def.ghostSpeed.chase;
+  }
+
+  notifyPlayerHid(spot, seenByGhost) {
+    if (seenByGhost && spot) {
+      this.compromisedSpot = { col: spot.col, row: spot.row, timer: 4.5 };
+    } else {
+      this.compromisedSpot = null;
+      if (this.state === GHOST_STATE.CHASE || this.state === GHOST_STATE.INVESTIGATE) {
+        this.state = GHOST_STATE.SEARCH;
+        this.stateTimer = 2.2;
+      }
+    }
   }
 
   update(dt, player, level, audio) {
     const prevState = this.state;
     const distToPlayer = Math.hypot(player.x - this.x, player.y - this.y);
-    const hasLOS = !player.isHiding && level.hasLineOfSight(this.x, this.y, player.x, player.y);
+
+    if (this.compromisedSpot) {
+      this.compromisedSpot.timer -= dt;
+      if (!player.isHiding || this.compromisedSpot.timer <= 0) {
+        this.compromisedSpot = null;
+      }
+    }
+
+    const spotCompromised = Boolean(
+      this.compromisedSpot &&
+      player.hidingSpot &&
+      this.compromisedSpot.col === player.hidingSpot.col &&
+      this.compromisedSpot.row === player.hidingSpot.row
+    );
+
+    const hasLOS =
+      (!player.isHiding || spotCompromised) &&
+      level.hasLineOfSight(this.x, this.y, player.x, player.y);
 
     const effectiveSight = player.flashlightOn ? this.sightRange : this.sightRange * 0.65;
     const canSeePlayer = hasLOS && distToPlayer <= effectiveSight;
     const effectiveNoise = Math.max(player.noiseRadius || 0, player.isSprinting ? this.hearingRange : 0);
-    const canHearNoise = effectiveNoise > 0 && distToPlayer <= effectiveNoise;
+    const canHearNoise = !player.isHiding && effectiveNoise > 0 && distToPlayer <= effectiveNoise;
 
     if (canSeePlayer) {
       this.state = GHOST_STATE.CHASE;
@@ -135,7 +166,14 @@ export class Ghost {
       }
     }
 
-    const caughtPlayer = !player.isHiding && distToPlayer < this.radius + player.radius + 3;
+    const spotCompromisedCatch = Boolean(
+      this.compromisedSpot &&
+      player.hidingSpot &&
+      this.compromisedSpot.col === player.hidingSpot.col &&
+      this.compromisedSpot.row === player.hidingSpot.row
+    );
+    const catchDist = spotCompromisedCatch ? 42 : this.radius + player.radius + 3;
+    const caughtPlayer = (!player.isHiding || spotCompromisedCatch) && distToPlayer < catchDist;
     return {
       caughtPlayer,
       distance: distToPlayer,

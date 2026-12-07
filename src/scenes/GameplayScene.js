@@ -166,7 +166,11 @@ export class GameplayScene {
   }
 
   _findNearbyInteractable() {
-    const interactDist = 42;
+    if (this.player.hidingSpot?.kind === "locker") {
+      return { type: "exit_locker", label: "Step out of Locker (ACT / HIDE)" };
+    }
+
+    const interactDist = 44;
 
     for (const item of this.level.items) {
       if (!item.collected && Math.hypot(item.x - this.player.x, item.y - this.player.y) <= interactDist) {
@@ -188,17 +192,127 @@ export class GameplayScene {
       return { type: "exit", label: `Enter ${this.level.floorIndex === 0 ? "Floor 2" : "Courtyard"}` };
     }
 
-    if (this.level.isInsideAlcove(this.player.x, this.player.y) && this.player.flashlightOn) {
-      return { type: "alcove", label: "Turn off Flashlight (F / LIGHT) to hide" };
+    // Interactive Doors (d), Secret Passages (S), Cupboards (U), and Bookshelves (B)
+    const propTile = this.level.findNearbyInteractiveTile(this.player.x, this.player.y, 50, ["d", "S", "U", "B"]);
+    if (propTile) {
+      if (propTile.type === "d") {
+        const isOpen = this.level.isTileOpen(propTile.col, propTile.row);
+        return { type: "interior_door", target: propTile, label: isOpen ? "Close Wooden Door" : "Open Wooden Door" };
+      }
+      if (propTile.type === "S") {
+        const isOpen = this.level.isTileOpen(propTile.col, propTile.row);
+        return {
+          type: "secret_passage",
+          target: propTile,
+          label: isOpen ? "Close Secret Bookcase" : "Pull Crimson Spine (Secret Passage)"
+        };
+      }
+      if (propTile.type === "U") {
+        const searched = this.level.isSearched(propTile.col, propTile.row);
+        return { type: "cupboard", target: propTile, label: searched ? "Empty Cupboard" : "Search Cupboard" };
+      }
+      if (propTile.type === "B") {
+        const searched = this.level.isSearched(propTile.col, propTile.row);
+        return { type: "bookshelf", target: propTile, label: searched ? "Inspect Bookshelf" : "Search Bookshelf" };
+      }
+    }
+
+    const hideSpot = this.level.findNearbyHideSpot(this.player.x, this.player.y, 52);
+    if (hideSpot && !this.player.isHiding) {
+      return {
+        type: "hide_spot",
+        target: hideSpot,
+        label: hideSpot.kind === "locker" ? "Tap HIDE (H) to hide in Locker" : "Tap HIDE / LIGHT off to hide in Alcove"
+      };
     }
 
     return null;
   }
 
+  _toggleHiding() {
+    if (this.player.isHiding) {
+      this.player.exitHideSpot(this.level);
+      this.audio.playClick();
+      this.ui.toast("Stepped out of hiding.");
+      return;
+    }
+
+    const spot = this.level.findNearbyHideSpot(this.player.x, this.player.y, 54);
+    if (!spot) {
+      this.ui.toast("Move beside a Locker or Shadowed Alcove to hide.");
+      return;
+    }
+
+    const seenByGhost =
+      this.ghost.state === GHOST_STATE.CHASE &&
+      this.ghostDistance < 165 &&
+      this.level.hasLineOfSight(this.ghost.x, this.ghost.y, this.player.x, this.player.y);
+
+    this.player.enterHideSpot(spot);
+    this.ghost.notifyPlayerHid(spot, seenByGhost);
+    this.audio.playClick();
+
+    if (seenByGhost) {
+      this.ui.toast("She saw you slip inside!");
+    } else {
+      this.ui.toast(spot.kind === "locker" ? "Hidden inside the Locker." : "Hidden in the shadows.");
+    }
+  }
+
   _handleInteract(interactable) {
     if (!interactable) return;
 
-    if (interactable.type === "item") {
+    if (interactable.type === "exit_locker") {
+      this.player.exitHideSpot(this.level);
+      this.audio.playClick();
+    } else if (interactable.type === "hide_spot") {
+      this._toggleHiding();
+    } else if (interactable.type === "interior_door") {
+      const { col, row } = interactable.target;
+      const opened = this.level.toggleTileOpen(col, row);
+      this.audio.playDoorUnlock();
+      this.ui.toast(opened ? "Door opened." : "Door shut — line of sight blocked.");
+      this.saveProgress();
+    } else if (interactable.type === "secret_passage") {
+      const { col, row } = interactable.target;
+      const opened = this.level.toggleTileOpen(col, row);
+      this.audio.playPuzzleSuccess();
+      this.camera.shake(2.4, 0.25);
+      this.ui.toast(opened ? "A hidden passage grinds open!" : "The false bookcase slides shut.");
+      this.saveProgress();
+    } else if (interactable.type === "cupboard") {
+      const { col, row } = interactable.target;
+      if (this.level.isSearched(col, row)) {
+        this.audio.playClick();
+        this.ui.toast("Nothing else inside the cupboard.");
+        return;
+      }
+      this.level.markSearched(col, row);
+      if ((col + row) % 2 === 0) {
+        this.player.rechargeBattery(35);
+        this.audio.playPickup();
+        this.ui.toast("Found a spare Battery Cell inside (+35% BAT)!");
+      } else {
+        this.player.sanity = Math.min(100, this.player.sanity + 18);
+        this.audio.playPage();
+        this.ui.toast("Found calming lavender salts (+18% SAN).");
+      }
+      this.saveProgress();
+    } else if (interactable.type === "bookshelf") {
+      const { col, row } = interactable.target;
+      this.audio.playPage();
+      if (!this.level.isSearched(col, row)) {
+        this.level.markSearched(col, row);
+        const whispers = [
+          "Dusty folios... one shelf bears scratch marks near a crimson spine.",
+          "An index ledger mentions hidden passages behind the central stacks.",
+          "Torn bindings smell of ash and cold iron."
+        ];
+        this.ui.toast(whispers[(col + row) % whispers.length]);
+      } else {
+        this.ui.toast("Only rotting volumes line this shelf.");
+      }
+    } else if (interactable.type === "item") {
       const item = interactable.target;
       item.collected = true;
       this.audio.playPickup();
@@ -250,15 +364,16 @@ export class GameplayScene {
           "You shattered the Forbidden Seal and stepped out into the cold midnight air. The Pale Librarian remains locked behind the iron gate."
         );
       }
-    } else if (interactable.type === "alcove") {
-      this.player.flashlightOn = false;
-      this.audio.playClick();
     }
   }
 
   fixedUpdate(fixedDt) {
     if (this.playState !== PLAY_STATE.RUNNING) return;
     this.sceneTime += fixedDt;
+
+    if (this.controls.consumeHide()) {
+      this._toggleHiding();
+    }
 
     const prevBat = this.player.battery;
     const toggledLight = this.controls.consumeFlashlight();
@@ -366,12 +481,14 @@ export class GameplayScene {
       8.5
     );
 
+    const canHideNearby = Boolean(this.level.findNearbyHideSpot(this.player.x, this.player.y, 52));
     this.ui.updateHUD(
       this.player,
       this.level,
       this.inventory,
       this.ghostDistance,
-      nearby ? nearby.label : null
+      nearby ? nearby.label : null,
+      canHideNearby
     );
   }
 
