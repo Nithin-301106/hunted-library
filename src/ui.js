@@ -1,4 +1,4 @@
-import { ITEM_CATEGORIES } from "./inventory.js";
+import { ITEM_CATEGORIES, TOTAL_ANCIENT_BOOKS, TOTAL_KEYS } from "./inventory.js";
 
 const ITEM_ICONS = {
   key: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="7.5" cy="12" r="4"/><path d="M11.5 12H21M17 12v3.5M20 12v2.5"/></svg>`,
@@ -27,7 +27,13 @@ export class UIManager {
 
     this.floorBadge = document.getElementById("floor-badge");
     this.objectiveBanner = document.getElementById("objective-banner");
+    this.objectiveProgress = document.getElementById("objective-progress");
+    this.progClues = document.getElementById("prog-clues");
+    this.progKey = document.getElementById("prog-key");
+    this.progBooks = document.getElementById("prog-books");
+    this.btnHudInventory = document.getElementById("btn-hud-inventory");
     this.inventoryCount = document.getElementById("inventory-count");
+    this.btnTouchBag = document.getElementById("btn-touch-bag");
     this.touchBagCount = document.getElementById("touch-bag-count");
     this.btnAudio = document.getElementById("btn-hud-audio");
 
@@ -170,9 +176,40 @@ export class UIManager {
     }
 
     this.floorBadge.textContent = level.currentDef.name;
-    this.objectiveBanner.textContent = level.doorUnlocked
-      ? `Door unlocked — head to the ${level.currentDef.door.label}`
-      : level.currentDef.objective;
+    const progress = level.getObjectiveProgress(inventory);
+
+    if (progress.doorUnlocked) {
+      this.objectiveBanner.textContent = `Unlocked — enter the ${level.currentDef.door.label}`;
+    } else if (progress.clues.total > 0 && progress.clues.collected >= progress.clues.total) {
+      this.objectiveBanner.textContent = `All ${progress.clues.total} clues found — unlock the ${level.currentDef.door.label}!`;
+    } else {
+      this.objectiveBanner.textContent = level.currentDef.objective;
+    }
+
+    if (this.progClues) {
+      this.progClues.textContent = `Clues ${progress.clues.collected}/${progress.clues.total}`;
+      this.progClues.classList.toggle(
+        "complete",
+        progress.doorUnlocked || (progress.clues.total > 0 && progress.clues.collected >= progress.clues.total)
+      );
+    }
+    if (this.progKey) {
+      if (progress.floorKeys.doorsUnlocked > 0 && progress.floorKeys.doorsUnlocked >= progress.floorKeys.doorsTotal) {
+        this.progKey.textContent = "Wing Open";
+        this.progKey.classList.add("complete");
+      } else {
+        this.progKey.textContent = `Key ${progress.floorKeys.collected}/${progress.floorKeys.total}`;
+        this.progKey.classList.toggle(
+          "complete",
+          progress.floorKeys.total > 0 && progress.floorKeys.collected >= progress.floorKeys.total
+        );
+      }
+    }
+    if (this.progBooks) {
+      this.progBooks.textContent = `Books ${progress.books.collected}/${progress.books.total}`;
+      this.progBooks.classList.toggle("complete", progress.books.collected >= progress.books.total);
+    }
+
     const totalItems = String(inventory.getTotalCount());
     this.inventoryCount.textContent = totalItems;
     if (this.touchBagCount) {
@@ -198,10 +235,23 @@ export class UIManager {
     this.fearOverlay.classList.toggle("danger", inDanger || player.health <= 30);
   }
 
+  triggerCollectionAnimation() {
+    const targets = [this.btnHudInventory, this.btnTouchBag, this.objectiveProgress];
+    for (const el of targets) {
+      if (!el) continue;
+      el.classList.remove("collect-pop");
+      void el.offsetWidth;
+      el.classList.add("collect-pop");
+    }
+  }
+
   renderInventory(inventory, onUseItem, onDropItem = null, onInspectItem = null) {
     const totalCarried = inventory.getTotalCount();
     if (this.invSummary) {
-      this.invSummary.textContent = `${totalCarried} ${totalCarried === 1 ? "item" : "items"} carried`;
+      const booksCount = inventory.getCollectedBooksCount();
+      const keysCount = inventory.getCollectedKeysCount();
+      this.invSummary.textContent =
+        `${totalCarried} ${totalCarried === 1 ? "item" : "items"} carried • Books ${booksCount}/${TOTAL_ANCIENT_BOOKS} • Keys ${keysCount}/${TOTAL_KEYS}`;
     }
 
     if (this.inventoryTabs) {
@@ -311,23 +361,29 @@ export class UIManager {
 
     for (const item of items) {
       const iconHtml = ITEM_ICONS[item.icon] || ITEM_ICONS.page;
+      const isNew = inventory.recentlyCollectedId === item.id;
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "inv-slot" + (item.id === this.selectedInvId ? " selected" : "");
+      btn.className =
+        "inv-slot" +
+        (item.id === this.selectedInvId ? " selected" : "") +
+        (isNew ? " is-new" : "");
       btn.innerHTML = `
         <div class="inv-slot-top">
           <span class="inv-slot-icon" aria-hidden="true">${iconHtml}</span>
-          <span class="inv-slot-qty">x${item.quantity}</span>
+          ${isNew ? `<span class="inv-slot-new">NEW</span>` : `<span class="inv-slot-qty">x${item.quantity}</span>`}
         </div>
         <div class="inv-slot-name">${item.name}</div>
         <div class="inv-slot-meta">
           <span class="inv-slot-cat">${item.category}</span>
+          ${isNew ? `<span class="inv-slot-qty">x${item.quantity}</span>` : ""}
         </div>
       `;
       btn.addEventListener("click", () => {
         this.selectedInvId = item.id;
+        inventory.clearRecentlyCollected();
         for (const el of this.inventoryGrid.children) {
-          el.classList.remove("selected");
+          el.classList.remove("selected", "is-new");
         }
         btn.classList.add("selected");
         renderDetail(item);

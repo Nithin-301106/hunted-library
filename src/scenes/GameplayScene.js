@@ -211,6 +211,7 @@ export class GameplayScene {
 
   closeInventory() {
     if (this.playState !== PLAY_STATE.MODAL) return;
+    this.inventory.clearRecentlyCollected();
     this.ui.setInventoryVisible(false);
     this.playState = PLAY_STATE.RUNNING;
     this.controls.resetTransient();
@@ -497,10 +498,14 @@ export class GameplayScene {
       if ((col + row) % 2 === 0) {
         this.inventory.addItem("battery_cell", 1);
         this.audio.playPickup();
+        this.level.addPickupEffect({ x, y, label: "+ Battery Cell", color: "#f0cf65" });
+        this.ui.triggerCollectionAnimation();
         this.ui.toast("Found a Battery Cell inside (Added to Bag)!");
       } else {
         this.inventory.addItem("lavender_salts", 1);
         this.audio.playPickup();
+        this.level.addPickupEffect({ x, y, label: "+ Lavender Salts", color: "#cfa6ff" });
+        this.ui.triggerCollectionAnimation();
         this.ui.toast("Found Lavender Salts inside (Added to Bag)!");
       }
       this.emitNoise(x, y, 210, "cupboard rattling", "186, 152, 112");
@@ -524,13 +529,40 @@ export class GameplayScene {
       item.collected = true;
       this.audio.playPickup();
       this.inventory.addItem(item.id, 1);
-      this.ui.toast(`Collected ${item.name}`);
+
+      const def = ITEM_CATALOG[item.id];
+      const fxColor =
+        def?.category === "book"
+          ? "#f2889b"
+          : def?.category === "key"
+            ? "#f7d469"
+            : item.id === "rune_tablet"
+              ? "#8fe3ff"
+              : "#f0cf65";
+      this.level.addPickupEffect({ x: item.x, y: item.y, label: `+ ${item.name}`, color: fxColor });
+      this.ui.triggerCollectionAnimation();
+
+      const progress = this.level.getObjectiveProgress(this.inventory);
+      if (def?.category === "book") {
+        this.ui.toast(`Ancient Book collected (${progress.books.collected}/${progress.books.total}): ${item.name}`);
+      } else if (
+        def?.category === "puzzle" &&
+        item.id !== "brass_bell" &&
+        progress.clues.total > 0 &&
+        progress.clues.collected >= progress.clues.total
+      ) {
+        this.ui.toast(`All ${progress.clues.total} floor clues found — unlock ${this.level.currentDef.door.label}!`);
+      } else {
+        this.ui.toast(`Collected ${item.name}`);
+      }
       this.saveProgress();
     } else if (interactable.type === "note") {
       const note = interactable.target;
       note.read = true;
       this.inventory.addItem(note.id, 1);
       this.audio.playPage();
+      this.level.addPickupEffect({ x: note.x, y: note.y, label: `+ ${note.title}`, color: "#ebd8ad" });
+      this.ui.triggerCollectionAnimation();
       this.saveProgress();
       this.playState = PLAY_STATE.MODAL;
       this.ui.showNote(note.title, note.body, () => {

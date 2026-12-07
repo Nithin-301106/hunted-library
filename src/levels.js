@@ -1,4 +1,5 @@
 import { DEFAULT_TILE_SIZE, TILE_REGISTRY, TileMap } from "./engine/TileMap.js";
+import { TOTAL_ANCIENT_BOOKS, TOTAL_KEYS } from "./inventory.js";
 
 export const TILE_SIZE = DEFAULT_TILE_SIZE;
 export { TILE_REGISTRY, TileMap };
@@ -51,6 +52,7 @@ const FLOOR_DEFS = [
       }
     ],
     door: { col: 22, row: 7, label: "Archive Door" },
+    clueIds: ["torn_page_1", "torn_page_2", "torn_page_3"],
     lockedDoors: [
       { col: 4, row: 4, keyId: "archive_key", label: "Brass-Latched Study Door" }
     ],
@@ -142,6 +144,7 @@ const FLOOR_DEFS = [
       }
     ],
     door: { col: 22, row: 7, label: "Study Wing Stairwell" },
+    clueIds: ["study_page_1", "study_page_2", "study_page_3"],
     lockedDoors: [
       { col: 19, row: 4, keyId: "study_key", label: "Rusted Wing Door" }
     ],
@@ -232,8 +235,9 @@ const FLOOR_DEFS = [
       }
     ],
     door: { col: 22, row: 7, label: "Obsidian Vault Gate" },
+    clueIds: ["archive_page_1", "archive_page_2"],
     lockedDoors: [
-      { col: 19, row: 10, keyId: "vault_key", label: "Iron-Bound Archive Door" }
+      { col: 19, row: 10, keyId: "forbidden_key", label: "Iron-Bound Archive Door" }
     ],
     puzzle: {
       id: "floor3_cipher",
@@ -245,7 +249,7 @@ const FLOOR_DEFS = [
     items: [
       { id: "archive_page_1", col: 12, row: 1, name: "Forbidden Folio I" },
       { id: "archive_page_2", col: 20, row: 13, name: "Forbidden Folio II" },
-      { id: "vault_key", col: 8, row: 9, name: "Iron Vault Key" },
+      { id: "forbidden_key", col: 8, row: 9, name: "Forbidden Ward Key" },
       { id: "book_student", col: 16, row: 11, name: "Forgotten Scholar Diary" },
       { id: "brass_bell", col: 14, row: 9, name: "Library Brass Bell" },
       { id: "battery_cell", col: 3, row: 13, name: "Battery Cell" },
@@ -331,6 +335,7 @@ const FLOOR_DEFS = [
       }
     ],
     door: { col: 22, row: 7, label: "Courtyard Exit Gate" },
+    clueIds: ["rune_tablet"],
     lockedDoors: [
       { col: 19, row: 4, keyId: "vault_key", label: "Keeper's Brass Gate" }
     ],
@@ -345,6 +350,7 @@ const FLOOR_DEFS = [
       { id: "rune_tablet", col: 12, row: 1, name: "Ashen Rune Tablet" },
       { id: "vault_key", col: 6, row: 5, name: "Iron Vault Key" },
       { id: "book_keeper", col: 18, row: 13, name: "Codex of Iron Lanterns" },
+      { id: "book_architect", col: 2, row: 1, name: "Architect's Obsidian Grimoire" },
       { id: "brass_bell", col: 16, row: 11, name: "Library Brass Bell" },
       { id: "battery_cell", col: 3, row: 13, name: "Battery Cell" },
       { id: "battery_cell", col: 14, row: 13, name: "Battery Cell" },
@@ -386,6 +392,7 @@ export class LevelManager {
     this.unlockedInteriorDoors = new Set();
     this.searchedTiles = new Set();
     this.soundRipples = [];
+    this.pickupEffects = [];
     this.staticVersion = 0;
   }
 
@@ -425,6 +432,7 @@ export class LevelManager {
     this.unlockedInteriorDoors = new Set(savedState?.unlockedInteriorDoors || []);
     this.searchedTiles = new Set(savedState?.searchedTileKeys || []);
     this.soundRipples = [];
+    this.pickupEffects = [];
     this.staticVersion++;
 
     const collectedSet = new Set(savedState?.collectedItemKeys || []);
@@ -593,6 +601,60 @@ export class LevelManager {
     });
   }
 
+  addPickupEffect({ x, y, label = "", color = "#f0cf65" }) {
+    const particles = [];
+    for (let i = 0; i < 6; i++) {
+      const a = (Math.PI * 2 * i) / 6 + (Math.random() - 0.5) * 0.4;
+      const spd = 24 + Math.random() * 24;
+      particles.push({
+        dx: Math.cos(a) * spd,
+        dy: Math.sin(a) * spd - 16,
+        size: 2 + Math.random() * 1.5
+      });
+    }
+    this.pickupEffects.push({
+      x,
+      y,
+      label,
+      color,
+      life: 0,
+      duration: 0.95,
+      particles
+    });
+  }
+
+  getObjectiveProgress(inventory) {
+    const def = this.currentDef || {};
+    const clueIds = def.clueIds || [];
+    const clueItems = this.items.filter((i) => !i.dropped && clueIds.includes(i.id));
+    const cluesCollected = clueItems.filter((i) => i.collected).length;
+
+    const keyItems = this.items.filter((i) => !i.dropped && i.id.endsWith("_key"));
+    const floorKeysCollected = keyItems.filter((i) => i.collected).length;
+
+    return {
+      clues: {
+        collected: cluesCollected,
+        total: clueItems.length
+      },
+      floorKeys: {
+        collected: floorKeysCollected,
+        total: keyItems.length,
+        doorsUnlocked: this.unlockedInteriorDoors.size,
+        doorsTotal: (def.lockedDoors || []).length
+      },
+      keysExpedition: {
+        collected: inventory ? inventory.getCollectedKeysCount() : 0,
+        total: TOTAL_KEYS
+      },
+      books: {
+        collected: inventory ? inventory.getCollectedBooksCount() : 0,
+        total: TOTAL_ANCIENT_BOOKS
+      },
+      doorUnlocked: this.doorUnlocked
+    };
+  }
+
   updateSoundRipples(dt) {
     for (let i = this.soundRipples.length - 1; i >= 0; i--) {
       const r = this.soundRipples[i];
@@ -600,6 +662,14 @@ export class LevelManager {
       r.alpha = Math.max(0, 0.72 * (1 - r.radius / r.maxRadius));
       if (r.radius >= r.maxRadius || r.alpha <= 0.02) {
         this.soundRipples.splice(i, 1);
+      }
+    }
+
+    for (let i = this.pickupEffects.length - 1; i >= 0; i--) {
+      const fx = this.pickupEffects[i];
+      fx.life += dt;
+      if (fx.life >= fx.duration) {
+        this.pickupEffects.splice(i, 1);
       }
     }
   }
@@ -943,6 +1013,44 @@ export class LevelManager {
       ctx.beginPath();
       ctx.arc(r.x, r.y, r.radius, 0, Math.PI * 2);
       ctx.stroke();
+      ctx.restore();
+    }
+
+    // Collection Burst & Floating Label Animations
+    for (const fx of this.pickupEffects) {
+      const t = Math.min(1, fx.life / fx.duration);
+      const easeOut = 1 - Math.pow(1 - t, 3);
+      const alpha = 1 - Math.pow(t, 1.8);
+
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, alpha);
+
+      // Expanding aura ring
+      ctx.strokeStyle = fx.color;
+      ctx.lineWidth = 2.2 * (1 - t * 0.5);
+      ctx.beginPath();
+      ctx.arc(fx.x, fx.y - easeOut * 12, 8 + easeOut * 22, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Rising sparkles
+      ctx.fillStyle = fx.color;
+      for (const p of fx.particles) {
+        const px = fx.x + p.dx * easeOut;
+        const py = fx.y + p.dy * easeOut;
+        ctx.fillRect(px - p.size * 0.5, py - p.size * 0.5, p.size, p.size);
+      }
+
+      // Rising pickup text
+      if (fx.label) {
+        ctx.font = "bold 11px Georgia, serif";
+        ctx.textAlign = "center";
+        const ty = fx.y - 16 - easeOut * 22;
+        ctx.fillStyle = "rgba(8, 6, 12, 0.9)";
+        ctx.fillText(fx.label, fx.x + 1, ty + 1);
+        ctx.fillStyle = fx.color;
+        ctx.fillText(fx.label, fx.x, ty);
+      }
+
       ctx.restore();
     }
   }

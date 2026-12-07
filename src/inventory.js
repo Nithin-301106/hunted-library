@@ -1,3 +1,14 @@
+export const KEY_IDS = ["archive_key", "study_key", "forbidden_key", "vault_key"];
+export const ANCIENT_BOOK_IDS = [
+  "book_librarian",
+  "book_crawler",
+  "book_student",
+  "book_keeper",
+  "book_architect"
+];
+export const TOTAL_ANCIENT_BOOKS = ANCIENT_BOOK_IDS.length;
+export const TOTAL_KEYS = KEY_IDS.length;
+
 export const ITEM_CATEGORIES = [
   { id: "all", label: "All" },
   { id: "key", label: "Keys" },
@@ -59,14 +70,26 @@ export const ITEM_CATALOG = {
     useLabel: "Unlock Door",
     droppable: false
   },
+  forbidden_key: {
+    id: "forbidden_key",
+    name: "Forbidden Ward Key",
+    category: "key",
+    icon: "key",
+    description: "Unlocks iron-bound doors inside the Forbidden Archives.",
+    inspectText:
+      "A soot-darkened skeleton key etched with 'WING III'. Stand beside an iron-bound archive door and use it to slip past guarded corridors.",
+    usable: true,
+    useLabel: "Unlock Door",
+    droppable: false
+  },
   vault_key: {
     id: "vault_key",
     name: "Iron Vault Key",
     category: "key",
     icon: "key",
-    description: "Unlocks iron-bound chamber doors in the Forbidden Archives & Vault.",
+    description: "Unlocks the Keeper's brass gate in The Obsidian Vault.",
     inspectText:
-      "Forged from black crucible iron with three squared wards. Stand before a locked iron door and use it to slip past guarded corridors.",
+      "Forged from black crucible iron with three squared wards. Stand before the Keeper's gate and use it to unlock the north corridor.",
     usable: true,
     useLabel: "Unlock Door",
     droppable: false
@@ -296,6 +319,19 @@ export const ITEM_CATALOG = {
     usable: true,
     useLabel: "Study Tome",
     droppable: false
+  },
+  book_architect: {
+    id: "book_architect",
+    name: "Architect's Obsidian Grimoire",
+    category: "book",
+    icon: "book",
+    sanityBonus: 25,
+    description: "The fifth forbidden volume. Study (+25% SAN once) for the Library's true design.",
+    inspectText:
+      "The Architect's Obsidian Grimoire (Sealed Copy V)\n\n\"Four wings bind the curfew curse—Reading Room, Study, Archives, and Obsidian Vault. Those who gather all five volumes and break the elemental seal walk free beneath the rain.\"",
+    usable: true,
+    useLabel: "Study Tome",
+    droppable: false
   }
 };
 
@@ -306,13 +342,35 @@ export class InventorySystem {
   constructor() {
     this.items = new Map();
     this.studiedBooks = new Set();
+    this.collectedBooks = new Set();
+    this.collectedKeys = new Set();
+    this.recentlyCollectedId = null;
   }
 
   addItem(id, qty = 1) {
-    if (!ITEM_CATALOG[id] || qty <= 0) return false;
+    const def = ITEM_CATALOG[id];
+    if (!def || qty <= 0) return false;
     const current = this.items.get(id) || 0;
     this.items.set(id, current + qty);
+    this.recentlyCollectedId = id;
+    if (def.category === "book") {
+      this.collectedBooks.add(id);
+    } else if (def.category === "key") {
+      this.collectedKeys.add(id);
+    }
     return true;
+  }
+
+  getCollectedBooksCount() {
+    return this.collectedBooks.size;
+  }
+
+  getCollectedKeysCount() {
+    return this.collectedKeys.size;
+  }
+
+  clearRecentlyCollected() {
+    this.recentlyCollectedId = null;
   }
 
   removeItem(id, qty = 1) {
@@ -382,29 +440,50 @@ export class InventorySystem {
   clear() {
     this.items.clear();
     this.studiedBooks.clear();
+    this.collectedBooks.clear();
+    this.collectedKeys.clear();
+    this.recentlyCollectedId = null;
   }
 
   serialize() {
     return {
       entries: Array.from(this.items.entries()),
-      studiedBooks: Array.from(this.studiedBooks)
+      studiedBooks: Array.from(this.studiedBooks),
+      collectedBooks: Array.from(this.collectedBooks),
+      collectedKeys: Array.from(this.collectedKeys)
     };
   }
 
   deserialize(data) {
     this.items.clear();
     this.studiedBooks.clear();
+    this.collectedBooks.clear();
+    this.collectedKeys.clear();
+    this.recentlyCollectedId = null;
     const entries = Array.isArray(data) ? data : data?.entries;
     if (Array.isArray(entries)) {
       for (const entry of entries) {
         if (Array.isArray(entry) && entry.length === 2 && ITEM_CATALOG[entry[0]]) {
           this.items.set(entry[0], Math.max(1, Number(entry[1]) || 1));
+          const def = ITEM_CATALOG[entry[0]];
+          if (def.category === "book") this.collectedBooks.add(entry[0]);
+          if (def.category === "key") this.collectedKeys.add(entry[0]);
         }
       }
     }
     if (Array.isArray(data?.studiedBooks)) {
       for (const id of data.studiedBooks) {
         if (ITEM_CATALOG[id]) this.studiedBooks.add(id);
+      }
+    }
+    if (Array.isArray(data?.collectedBooks)) {
+      for (const id of data.collectedBooks) {
+        if (ITEM_CATALOG[id]) this.collectedBooks.add(id);
+      }
+    }
+    if (Array.isArray(data?.collectedKeys)) {
+      for (const id of data.collectedKeys) {
+        if (ITEM_CATALOG[id]) this.collectedKeys.add(id);
       }
     }
   }
