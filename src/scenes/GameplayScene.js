@@ -129,10 +129,12 @@ export class GameplayScene {
     );
     this.controls.resetTransient();
     this.ui.showHUD();
+    this.audio.startMusic();
     this.audio.startAmbient();
   }
 
   exit() {
+    this.audio.stopMusic();
     this.audio.stopAmbient();
     this.ui.setPauseVisible(false);
     this.ui.setInventoryVisible(false);
@@ -791,6 +793,7 @@ export class GameplayScene {
       if (res.brokenDoor) {
         this.renderer.invalidateStaticCache();
         this.audio.playDoorCreak();
+        this.audio.playEnemyWarning(enemy.type);
         this.camera.shake(4.5, 0.28);
         const dp = this.level.tileToWorld(res.brokenDoor.col, res.brokenDoor.row);
         this.level.addSoundRipple(dp.x, dp.y, 130, "235, 96, 56");
@@ -802,7 +805,10 @@ export class GameplayScene {
 
       if (!alertMessage) {
         if (res.stateChanged === GHOST_STATE.CHASE) {
-          this.camera.shake(4.5, 0.25);
+          this.camera.shake(res.distance < 135 ? 6.5 : 4.5, 0.28);
+          if (res.distance < 135) {
+            this.audio.playJumpScare();
+          }
           alertMessage = `${enemy.name} sees you! Break sight or hide!`;
         } else if (res.stateChanged === GHOST_STATE.INVESTIGATE) {
           alertMessage =
@@ -818,6 +824,7 @@ export class GameplayScene {
         const atk = res.attack;
         const hit = this.player.takeDamage(atk.damage, atk.sanityDrain, atk.snareDuration);
         if (hit) {
+          this.audio.playJumpScare();
           this.audio.playHurt();
           this.camera.shake(atk.hitShake || 10, 0.35);
           if (atk.dimsFlashlight && this.player.flashlightOn) {
@@ -878,6 +885,8 @@ export class GameplayScene {
       this.ui.toast("A heavy tome crashes down in the dark...");
     } else if (fx.disturbanceTriggered === "draft") {
       this.ui.toast("An icy draft sweeps through the stacks...");
+    } else if (fx.disturbanceTriggered === "whisper") {
+      this.ui.toast("Faint whispers echo between the darkened shelves...");
     }
 
     if (!this.player.isHiding && this.ghostDistance < 240) {

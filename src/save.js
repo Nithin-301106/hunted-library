@@ -5,8 +5,10 @@ const OBJECTIVES_KEY = "hunted_library_objectives_v1";
 
 const DEFAULT_SETTINGS = {
   muted: false,
+  masterVolume: 0.9,
   musicVolume: 0.7,
   sfxVolume: 0.8,
+  ambientVolume: 0.75,
   screenShake: true,
   touchControls: true
 };

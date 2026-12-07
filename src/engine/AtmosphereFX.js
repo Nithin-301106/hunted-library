@@ -141,7 +141,7 @@ export class AtmosphereFX {
       this.disturbanceTimer -= dt;
       if (this.disturbanceTimer <= 0) {
         this.disturbanceTimer = 14 + Math.random() * 11;
-        const kinds = ["draft", "flicker", "thud"];
+        const kinds = ["draft", "flicker", "thud", "whisper"];
         const kind = kinds[Math.floor(Math.random() * kinds.length)];
         this.activeDisturbance = kind;
         triggered = kind;
@@ -154,6 +154,9 @@ export class AtmosphereFX {
         } else if (kind === "flicker") {
           this.disturbanceTimeLeft = 1.6;
           if (audio) audio.playDisturbance("flicker");
+        } else if (kind === "whisper") {
+          this.disturbanceTimeLeft = 1.8;
+          if (audio) audio.playDisturbance("whisper");
         } else {
           this.disturbanceTimeLeft = 0.9;
           if (camera) camera.shake(3.4, 0.3);

@@ -1535,7 +1535,8 @@ body {
 }
 
 /* Chapter / Level Select Grid */
-#screen-levels .panel {
+#screen-levels .panel,
+#screen-settings .panel {
   max-height: 88vh;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;

@@ -191,13 +191,21 @@
             <span>Mute All Audio</span>
             <button id="btn-setting-audio" class="menu-btn gothic-btn small" type="button">Unmuted</button>
           </div>
+          <label class="setting-row" for="input-setting-master">
+            <span>Master Volume <strong id="label-master-vol" class="setting-val">90%</strong></span>
+            <input id="input-setting-master" class="gothic-range" type="range" min="0" max="100" value="90" />
+          </label>
           <label class="setting-row" for="input-setting-music">
             <span>Music Volume <strong id="label-music-vol" class="setting-val">70%</strong></span>
             <input id="input-setting-music" class="gothic-range" type="range" min="0" max="100" value="70" />
           </label>
           <label class="setting-row" for="input-setting-sfx">
-            <span>Sound Volume <strong id="label-sfx-vol" class="setting-val">80%</strong></span>
+            <span>SFX Volume <strong id="label-sfx-vol" class="setting-val">80%</strong></span>
             <input id="input-setting-sfx" class="gothic-range" type="range" min="0" max="100" value="80" />
+          </label>
+          <label class="setting-row" for="input-setting-ambient">
+            <span>Ambient Volume <strong id="label-ambient-vol" class="setting-val">75%</strong></span>
+            <input id="input-setting-ambient" class="gothic-range" type="range" min="0" max="100" value="75" />
           </label>
           <div class="setting-row">
             <span>Screen Shake</span>

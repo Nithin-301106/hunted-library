@@ -15,19 +15,14 @@ A 2D atmospheric horror survival game built with **HTML5**, **CSS3**, **JavaScri
   - **2. The Forbidden Archives**: Patrolled by *The Faceless Librarian* and *The Crawler*. Power the Floodgate Conduit Switches, gather 3 Folios, and unseal the Catacomb Gate.
   - **3. Below the Dead**: Patrolled by *The Crawler* and *The Forgotten Student*. Attune the Nocturnal UV Mural, recover 2 Crypt Folios, and unlock the Ossuary Sanctum.
   - **4. The Last Page**: Guarded by *The Archive Keeper*, *The Forgotten Student*, and *The Faceless Librarian*. Restore Keeper's Ward Circuit, recover the Ashen Rune Tablet, and break the Final Courtyard Seal.
-- **Mobile Inventory, Procedural Web Audio & Local Save**: Touch-friendly categorized Satchel (`All`, `Keys`, `Notes`, `Books`, `Puzzle`, `Gear`) to collect, inspect, use, and drop keys, lore notes, 5 ancient books, batteries, and puzzle relics, with live objective progress tracking, collection animations, and `localStorage` persistence.
+- **Mobile Inventory & Local Save**: Touch-friendly categorized Satchel (`All`, `Keys`, `Notes`, `Books`, `Puzzle`, `Gear`) to collect, inspect, use, and drop keys, lore notes, 5 ancient books, batteries, and puzzle relics, with `localStorage` persistence.
+- **Original Horror Audio & Volume Settings**: Loopable original Gothic horror score (`cursed-library-theme.wav`), ambient library soundscape (`ambient-library.wav`), footsteps, spectral whispers, door creaks, enemy warnings, jump scares, and puzzle chimes with procedural Web Audio API fallbacks and 4-channel volume sliders (`Master`, `Music`, `SFX`, `Ambient`) + Mute.
 - **40 Unique Gameplay Objectives (10 per Level)**: Tracked live in the HUD (`Goals X/40`) and Objective Tracker modal with unique IDs, real completion conditions, item/stat rewards, progression perks & chapter unlocks, and local `localStorage` saving.
 - **10 Logical Puzzles with Optional Hints**: Chronological book sequencing, 4-digit locker & door cipher codes, coupled switch relays, dust-wiped UV hidden symbols, Caesar-shift diary decoding, and the multi-stage final exit combination—each with progressive optional hints.
 
-## Project StructureCreate four complete interconnected levels:
-1. The Silent Witness.
-2. The Forbidden Archives.
-3. Below the Dead.
-4. The Last Page.
-
-Each level must have its own map, objectives, enemies, puzzles, progression requirements and exit conditions. Unlock levels sequentially.
+## Project Structure
 ```text
-hunted-library/Add atmospheric fog, animated shadows, dust particles, flickering lights and occasional environmental disturbances. Optimize visual effects for Android performance.
+hunted-library/
 ├── index.html
 ├── style.css
 ├── manifest.json

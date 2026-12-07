@@ -109,6 +109,15 @@ class HuntedLibraryApp {
     this._bindResizeEvents();
     this._preloadOptionalAssets();
 
+    const firstGestureUnlock = () => {
+      this.audio.unlock();
+      if (this.scenes.currentName === "title") {
+        this.audio.startMusic();
+      }
+    };
+    window.addEventListener("pointerdown", firstGestureUnlock, { once: true });
+    window.addEventListener("keydown", firstGestureUnlock, { once: true });
+
     this._handleResize();
     this.scenes.switchTo("title");
     this.loop.start();
@@ -124,6 +133,18 @@ class HuntedLibraryApp {
           { key: "crawler", url: "assets/enemies/crawler-sheet.png" },
           { key: "forgotten_student", url: "assets/enemies/forgotten-student-sheet.png" },
           { key: "archive_keeper", url: "assets/enemies/archive-keeper-sheet.png" }
+        ],
+        audio: [
+          { key: "music_theme", url: "assets/music/cursed-library-theme.wav" },
+          { key: "ambient_library", url: "assets/sounds/ambient-library.wav" },
+          { key: "footstep", url: "assets/sounds/footstep.wav" },
+          { key: "footstep_run", url: "assets/sounds/footstep-run.wav" },
+          { key: "whispers", url: "assets/sounds/whispers.wav" },
+          { key: "door_creak", url: "assets/sounds/door-creak.wav" },
+          { key: "enemy_warning", url: "assets/sounds/enemy-warning.wav" },
+          { key: "jump_scare", url: "assets/sounds/jump-scare.wav" },
+          { key: "puzzle_solve", url: "assets/sounds/puzzle-solve.wav" },
+          { key: "puzzle_fail", url: "assets/sounds/puzzle-fail.wav" }
         ]
       },
       this.audio
@@ -132,28 +153,40 @@ class HuntedLibraryApp {
 
   _applySettings() {
     this.audio.setMuted(this.settings.muted);
+    this.audio.setMasterVolume(this.settings.masterVolume);
     this.audio.setMusicVolume(this.settings.musicVolume);
     this.audio.setSfxVolume(this.settings.sfxVolume);
+    this.audio.setAmbientVolume(this.settings.ambientVolume);
     this.camera.shakeEnabled = this.settings.screenShake;
     this.ui.setAudioLabel(this.settings.muted);
     this.ui.setTouchControlsVisible(this.settings.touchControls);
 
     const btnAudio = document.getElementById("btn-setting-audio");
+    const masterSlider = document.getElementById("input-setting-master");
     const musicSlider = document.getElementById("input-setting-music");
     const sfxSlider = document.getElementById("input-setting-sfx");
+    const ambientSlider = document.getElementById("input-setting-ambient");
+    const labelMaster = document.getElementById("label-master-vol");
     const labelMusic = document.getElementById("label-music-vol");
     const labelSfx = document.getElementById("label-sfx-vol");
+    const labelAmbient = document.getElementById("label-ambient-vol");
     const btnShake = document.getElementById("btn-setting-shake");
     const btnTouch = document.getElementById("btn-setting-touch");
 
+    const masterPct = Math.round(this.settings.masterVolume * 100);
     const musicPct = Math.round(this.settings.musicVolume * 100);
     const sfxPct = Math.round(this.settings.sfxVolume * 100);
+    const ambientPct = Math.round(this.settings.ambientVolume * 100);
 
     if (btnAudio) btnAudio.textContent = this.settings.muted ? "Muted" : "Unmuted";
+    if (masterSlider) masterSlider.value = String(masterPct);
     if (musicSlider) musicSlider.value = String(musicPct);
     if (sfxSlider) sfxSlider.value = String(sfxPct);
+    if (ambientSlider) ambientSlider.value = String(ambientPct);
+    if (labelMaster) labelMaster.textContent = `${masterPct}%`;
     if (labelMusic) labelMusic.textContent = `${musicPct}%`;
     if (labelSfx) labelSfx.textContent = `${sfxPct}%`;
+    if (labelAmbient) labelAmbient.textContent = `${ambientPct}%`;
     if (btnShake) btnShake.textContent = this.settings.screenShake ? "On" : "Off";
     if (btnTouch) btnTouch.textContent = this.settings.touchControls ? "Shown" : "Hidden";
   }
@@ -246,6 +279,13 @@ class HuntedLibraryApp {
       this.audio.playClick();
     });
 
+    document.getElementById("input-setting-master").addEventListener("input", (e) => {
+      this.audio.unlock();
+      this.settings.masterVolume = Number(e.target.value) / 100;
+      this.saveManager.saveSettings(this.settings);
+      this._applySettings();
+    });
+
     document.getElementById("input-setting-music").addEventListener("input", (e) => {
       this.audio.unlock();
       this.settings.musicVolume = Number(e.target.value) / 100;
@@ -256,6 +296,13 @@ class HuntedLibraryApp {
     document.getElementById("input-setting-sfx").addEventListener("input", (e) => {
       this.audio.unlock();
       this.settings.sfxVolume = Number(e.target.value) / 100;
+      this.saveManager.saveSettings(this.settings);
+      this._applySettings();
+    });
+
+    document.getElementById("input-setting-ambient").addEventListener("input", (e) => {
+      this.audio.unlock();
+      this.settings.ambientVolume = Number(e.target.value) / 100;
       this.saveManager.saveSettings(this.settings);
       this._applySettings();
     });

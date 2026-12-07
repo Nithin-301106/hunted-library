@@ -401,7 +401,7 @@ export class Ghost {
       this.stateTimer = 4.5;
       this.patrolPauseTimer = 0;
       if (prevState !== GHOST_STATE.CHASE) {
-        audio.playGhostAlert();
+        audio.playGhostAlert(this.type);
         this.pathRecalcTimer = 0;
       }
     } else if (this.state === GHOST_STATE.CHASE) {
