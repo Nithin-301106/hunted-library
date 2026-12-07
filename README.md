@@ -50,6 +50,7 @@ hunted-library/
 │   ├── audio.js       # Procedural Web Audio horror soundscape & SFX
 │   ├── inventory.js   # Satchel items, clues, and consumable batteries
 │   ├── puzzles.js     # Cipher dial lock & rune sequence puzzle modals
+│   ├── capacitor.js   # Android Capacitor bridge (Back button, StatusBar, lifecycle)
 │   └── save.js        # localStorage save/load manager
 └── assets/
     ├── characters/    # Character sprite sheets (optional overrides)
@@ -73,3 +74,6 @@ npx serve . -l 8080
 ```
 
 Then open `http://localhost:8080` in your browser (or on your Android phone over the same Wi-Fi network using your PC's local IP).
+
+## Android APK Packaging (Capacitor)
+See [CAPACITOR_BUILD.md](CAPACITOR_BUILD.md) for Capacitor setup, Android landscape lock configuration, and Gradle APK build commands (`npm run build:web` & `npm run cap:sync`).

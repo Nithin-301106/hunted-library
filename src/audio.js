@@ -63,6 +63,18 @@ export class AudioEngine {
     }
   }
 
+  suspendForBackground() {
+    if (this.ctx && this.ctx.state === "running") {
+      this.ctx.suspend().catch(() => {});
+    }
+  }
+
+  resumeFromBackground() {
+    if (this.ctx && this.ctx.state === "suspended") {
+      this.ctx.resume().catch(() => {});
+    }
+  }
+
   async _decodePendingBuffers() {
     if (!this.ctx || this.pendingRawBuffers.size === 0) return;
     const entries = Array.from(this.pendingRawBuffers.entries());

@@ -328,7 +328,8 @@ export class Ghost {
         const isKeeperBreakableDoor =
           this.archetype.breakDoors &&
           (this.state === GHOST_STATE.CHASE || this.state === GHOST_STATE.INVESTIGATE) &&
-          level.getTile(nc, nr) === "d";
+          level.getTile(nc, nr) === "d" &&
+          !level.isDoorLocked(nc, nr);
         if (level.isSolid(nc, nr) && !isKeeperBreakableDoor && nIdx !== goalIdx) continue;
         visited[nIdx] = 1;
         parent[nIdx] = cur;
@@ -412,7 +413,7 @@ export class Ghost {
       Boolean(player.flashlightOn) &&
       hasLOS &&
       distToPlayer <= 280 &&
-      this._angleDiff(angleFromPlayer, player.facingAngle) <= 0.56;
+      this._angleDiff(angleFromPlayer, player.angle) <= 0.56;
     this.flinching = Boolean(arch.lightFlinch && inPlayerBeam);
 
     let baseSight = this.sightRange;
@@ -612,7 +613,11 @@ export class Ghost {
         ) {
           const probeDist = this.radius + 14;
           const probeTile = level.worldToTile(this.x + (dx / dist) * probeDist, this.y + (dy / dist) * probeDist);
-          if (level.getTile(probeTile.col, probeTile.row) === "d" && !level.isTileOpen(probeTile.col, probeTile.row)) {
+          if (
+            level.getTile(probeTile.col, probeTile.row) === "d" &&
+            !level.isTileOpen(probeTile.col, probeTile.row) &&
+            !level.isDoorLocked(probeTile.col, probeTile.row)
+          ) {
             level.toggleTileOpen(probeTile.col, probeTile.row);
             brokenDoor = { col: probeTile.col, row: probeTile.row };
           }

@@ -1,0 +1,23 @@
+{
+  "name": "hunted-library",
+  "version": "1.0.0",
+  "description": "Hunted Library — 2D Gothic Horror Survival Game prepared for Capacitor Android APK packaging.",
+  "private": true,
+  "scripts": {
+    "build:web": "node scripts/build-www.mjs",
+    "build:web:ps": "powershell -ExecutionPolicy Bypass -File scripts/build-www.ps1",
+    "serve": "npx http-server www -p 8000",
+    "cap:init": "npx cap init \"Hunted Library\" com.huntedlibrary.game --web-dir www",
+    "cap:add:android": "npx cap add android",
+    "cap:sync": "npm run build:web && npx cap sync android",
+    "cap:open": "npx cap open android"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/app": "^6.0.2",
+    "@capacitor/cli": "^6.2.0",
+    "@capacitor/core": "^6.2.0",
+    "@capacitor/splash-screen": "^6.0.3",
+    "@capacitor/status-bar": "^6.0.2"
+  }
+}

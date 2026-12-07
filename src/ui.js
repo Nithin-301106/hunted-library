@@ -213,6 +213,30 @@ export class UIManager {
     return !this.screenExit.classList.contains("hidden");
   }
 
+  isCinematicVisible() {
+    return Boolean(this.screenCinematic && !this.screenCinematic.classList.contains("hidden"));
+  }
+
+  isNoteVisible() {
+    return !this.screenNote.classList.contains("hidden");
+  }
+
+  isInventoryVisible() {
+    return !this.screenInventory.classList.contains("hidden");
+  }
+
+  isObjectivesVisible() {
+    return Boolean(this.screenObjectives && !this.screenObjectives.classList.contains("hidden"));
+  }
+
+  isPauseVisible() {
+    return !this.screenPause.classList.contains("hidden");
+  }
+
+  isEndVisible() {
+    return !this.screenEnd.classList.contains("hidden");
+  }
+
   showHUD() {
     this.stopCinematic();
     if (this.screenCinematic) this.screenCinematic.classList.add("hidden");
@@ -356,7 +380,10 @@ export class UIManager {
       const noModal = this.screenInventory.classList.contains("hidden") &&
         (!this.screenObjectives || this.screenObjectives.classList.contains("hidden")) &&
         this.screenNote.classList.contains("hidden") &&
-        this.screenPause.classList.contains("hidden");
+        this.screenPause.classList.contains("hidden") &&
+        this.screenSettings.classList.contains("hidden") &&
+        this.screenInstructions.classList.contains("hidden") &&
+        (!this.screenLevels || this.screenLevels.classList.contains("hidden"));
       this.gameCanvas.classList.toggle("sanity-distort", noModal && lowSan);
       this.gameCanvas.classList.toggle("sanity-panic", noModal && critSan);
     }
@@ -637,6 +664,17 @@ export class UIManager {
       clearInterval(this._cinemaTimer);
       this._cinemaTimer = null;
     }
+    if (this._cinemaKeyHandler) {
+      window.removeEventListener("keydown", this._cinemaKeyHandler);
+      this._cinemaKeyHandler = null;
+    }
+    this._cinemaSkipFn = null;
+  }
+
+  skipCinematic() {
+    if (this._cinemaSkipFn) {
+      this._cinemaSkipFn();
+    }
   }
 
   playCinematicEnding(endingId, onComplete) {
@@ -702,25 +740,43 @@ export class UIManager {
         beatIdx + 1 >= script.beats.length ? "Continue" : "Next";
     };
 
-    const advance = () => {
+    const startAutoTimer = () => {
+      if (this._cinemaTimer) clearInterval(this._cinemaTimer);
+      this._cinemaTimer = setInterval(() => {
+        advance(false);
+      }, 4200);
+    };
+
+    const advance = (manual = false) => {
       if (beatIdx + 1 < script.beats.length) {
         beatIdx += 1;
         syncBeat();
+        if (manual) startAutoTimer();
       } else {
         finish();
       }
     };
 
-    this.btnCinematicNext.onclick = advance;
+    this._cinemaSkipFn = finish;
+    this.btnCinematicNext.onclick = () => advance(true);
     this.btnCinematicSkip.onclick = finish;
+    this._cinemaKeyHandler = (e) => {
+      if (e.code === "Escape") {
+        e.preventDefault();
+        finish();
+      } else if (e.code === "Space" || e.code === "Enter") {
+        e.preventDefault();
+        advance(true);
+      }
+    };
+    window.addEventListener("keydown", this._cinemaKeyHandler);
     syncBeat();
+    startAutoTimer();
 
-    this._cinemaTimer = setInterval(advance, 4200);
-
-    const ctx = this.cinematicCanvas.getContext("2d");
-    const rain = Array.from({ length: 48 }, (_, i) => ({
-      x: (i * 73) % 960,
-      y: (i * 41) % 540,
+    const ctx = this.cinematicCanvas.getContext("2d", { alpha: false });
+    const rain = Array.from({ length: 36 }, (_, i) => ({
+      x: (i * 97) % 960,
+      y: (i * 43) % 540,
       spd: 240 + (i % 5) * 40
     }));
 
@@ -728,12 +784,14 @@ export class UIManager {
     const renderFrame = (now) => {
       const elapsed = (now - startTs) / 1000;
       const rect = this.cinematicCanvas.getBoundingClientRect();
-      const w = Math.max(480, Math.round(rect.width || 960));
-      const h = Math.max(270, Math.round(rect.height || 540));
-      if (this.cinematicCanvas.width !== w || this.cinematicCanvas.height !== h) {
-        this.cinematicCanvas.width = w;
-        this.cinematicCanvas.height = h;
+      const targetW = Math.min(960, Math.max(480, Math.round(rect.width || 960)));
+      const targetH = Math.min(540, Math.max(270, Math.round(rect.height || 540)));
+      if (this.cinematicCanvas.width !== targetW || this.cinematicCanvas.height !== targetH) {
+        this.cinematicCanvas.width = targetW;
+        this.cinematicCanvas.height = targetH;
       }
+      const w = this.cinematicCanvas.width;
+      const h = this.cinematicCanvas.height;
 
       ctx.fillStyle = "#040308";
       ctx.fillRect(0, 0, w, h);

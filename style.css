@@ -1735,7 +1735,7 @@ body {
 /* Final Boss HUD Banner */
 .boss-hud {
   position: absolute;
-  bottom: calc(max(14px, env(safe-area-inset-bottom)) + 34px);
+  bottom: calc(max(16px, env(safe-area-inset-bottom)) + 64px);
   left: 50%;
   transform: translateX(-50%);
   width: min(44vw, 310px);
@@ -1961,4 +1961,37 @@ body {
   .hud-icon-btn {
     padding: 6px 8px;
   }
+}
+
+/* Android / Mobile WebView GPU Performance Optimizations */
+@media (pointer: coarse) {
+  .stat-group,
+  .modal-screen {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .fog-layer {
+    filter: none;
+  }
+  #game-canvas.sanity-distort,
+  #game-canvas.sanity-panic {
+    filter: none;
+    animation: none;
+  }
+}
+
+.capacitor-native .stat-group,
+.capacitor-native .modal-screen {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.capacitor-native .fog-layer {
+  filter: none;
+}
+
+.capacitor-native #game-canvas.sanity-distort,
+.capacitor-native #game-canvas.sanity-panic {
+  filter: none;
+  animation: none;
 }

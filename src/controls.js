@@ -3,7 +3,7 @@
  * Supports simultaneous multi-touch (e.g. moving with left thumb while sprinting/interacting with right thumb).
  */
 export class ControlsManager {
-  constructor({ joystickZone, joystickBase, joystickKnob, btnFlashlight, btnHide, btnSprint, btnInteract }) {
+  constructor({ joystickZone, joystickBase, joystickKnob, btnFlashlight, btnHide, btnSprint, btnInteract, btnBag = null }) {
     this.joystickZone = joystickZone;
     this.joystickBase = joystickBase;
     this.joystickKnob = joystickKnob;
@@ -11,6 +11,7 @@ export class ControlsManager {
     this.btnHide = btnHide;
     this.btnSprint = btnSprint;
     this.btnInteract = btnInteract;
+    this.btnBag = btnBag;
 
     this.keys = new Set();
     this.touchMove = { x: 0, y: 0 };
@@ -57,7 +58,9 @@ export class ControlsManager {
           e.preventDefault();
           return;
         }
-        const scrollablePanel = e.target.closest?.(".panel, .gothic-menu-frame");
+        const scrollablePanel = e.target.closest?.(
+          ".panel, .gothic-menu-frame, .inventory-grid, .inventory-detail, .objectives-list, .levels-grid, input[type='range']"
+        );
         if (!scrollablePanel) {
           e.preventDefault();
         }
@@ -96,6 +99,10 @@ export class ControlsManager {
 
   _bindKeyboard() {
     window.addEventListener("keydown", (e) => {
+      const target = e.target;
+      if (target && target.closest && target.closest("input, textarea, select")) {
+        return;
+      }
       if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space", "Tab"].includes(e.code)) {
         e.preventDefault();
       }
@@ -200,6 +207,12 @@ export class ControlsManager {
     this._bindTapButton(this.btnInteract, () => {
       this.pendingInteract = true;
     });
+
+    if (this.btnBag) {
+      this._bindTapButton(this.btnBag, () => {
+        this.pendingInventory = true;
+      });
+    }
 
     // Sprint hold button with dedicated touch identifier
     this.btnSprint.addEventListener(

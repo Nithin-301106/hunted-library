@@ -12,6 +12,7 @@ import { UIManager } from "./ui.js";
 
 import { TitleScene } from "./scenes/TitleScene.js";
 import { GameplayScene } from "./scenes/GameplayScene.js";
+import { initCapacitorBridge } from "./capacitor.js";
 
 class HuntedLibraryApp {
   constructor() {
@@ -38,7 +39,8 @@ class HuntedLibraryApp {
       btnFlashlight: document.getElementById("btn-touch-flashlight"),
       btnHide: document.getElementById("btn-touch-hide"),
       btnSprint: document.getElementById("btn-touch-sprint"),
-      btnInteract: document.getElementById("btn-touch-interact")
+      btnInteract: document.getElementById("btn-touch-interact"),
+      btnBag: document.getElementById("btn-touch-bag")
     });
 
     this.puzzles = new PuzzleSystem({
@@ -117,6 +119,7 @@ class HuntedLibraryApp {
       }
     };
     window.addEventListener("pointerdown", firstGestureUnlock, { once: true });
+    window.addEventListener("touchend", () => this.audio.unlock(), { passive: true });
     window.addEventListener("keydown", firstGestureUnlock, { once: true });
 
     const persistOnExit = () => {
@@ -127,7 +130,23 @@ class HuntedLibraryApp {
     window.addEventListener("beforeunload", persistOnExit);
     window.addEventListener("pagehide", persistOnExit);
     document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "hidden") persistOnExit();
+      if (document.hidden || document.visibilityState === "hidden") {
+        persistOnExit();
+        this.audio.suspendForBackground();
+      } else {
+        this.audio.resumeFromBackground();
+      }
+    });
+
+    this.capacitor = initCapacitorBridge({
+      onBackButton: () => this._handleBackAction(),
+      onPauseLifecycle: () => {
+        persistOnExit();
+        this.audio.suspendForBackground();
+      },
+      onResumeLifecycle: () => {
+        this.audio.resumeFromBackground();
+      }
     });
 
     this._handleResize();
@@ -225,6 +244,44 @@ class HuntedLibraryApp {
       this.ui.setPauseVisible(true);
     }
     this._modalSource = "title";
+    this.controls.resetTransient();
+  }
+
+  _handleBackAction() {
+    if (this.ui.isCinematicVisible()) {
+      this.ui.skipCinematic();
+      return;
+    }
+    if (
+      this.ui.isSettingsVisible() ||
+      this.ui.isInstructionsVisible() ||
+      this.ui.isExitVisible() ||
+      this.ui.isLevelsVisible()
+    ) {
+      this._closeOverlayModals();
+      return;
+    }
+    if (this.scenes.currentName === "gameplay") {
+      if (this.puzzles.isOpen()) {
+        this.puzzles.close();
+      } else if (this.ui.isNoteVisible()) {
+        this.ui.hideNote();
+      } else if (this.ui.isInventoryVisible()) {
+        this.gameplayScene.closeInventory();
+      } else if (this.ui.isObjectivesVisible()) {
+        this.gameplayScene.closeObjectives();
+      } else {
+        this.gameplayScene.togglePause();
+      }
+      return;
+    }
+    if (this.ui.isEndVisible()) {
+      this.scenes.switchTo("title");
+      return;
+    }
+    if (this.capacitor?.exitApp) {
+      this.capacitor.exitApp();
+    }
   }
 
   _bindUIEvents() {
@@ -376,6 +433,9 @@ class HuntedLibraryApp {
       if (document.fullscreenElement && document.exitFullscreen) {
         document.exitFullscreen().catch(() => {});
       }
+      if (this.capacitor?.exitApp?.()) {
+        return;
+      }
       try {
         window.close();
       } catch {
@@ -422,15 +482,6 @@ class HuntedLibraryApp {
     document.getElementById("btn-hud-inventory").addEventListener("click", () => {
       this.gameplayScene.openInventory();
     });
-    const touchBagBtn = document.getElementById("btn-touch-bag");
-    if (touchBagBtn) {
-      touchBagBtn.addEventListener("click", (e) => {
-        e.preventDefault();
-        this.audio.unlock();
-        this.audio.playClick();
-        this.gameplayScene.openInventory();
-      });
-    }
 
     document.getElementById("btn-resume").addEventListener("click", () => {
       this.gameplayScene.togglePause(false);

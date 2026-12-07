@@ -20,6 +20,8 @@ export class PuzzleSystem {
     this.activePuzzle = null;
     this.onSolve = null;
     this.onClose = null;
+    this._solving = false;
+    this._solveTimer = null;
 
     closeBtn.addEventListener("click", () => this.close());
   }
@@ -29,6 +31,11 @@ export class PuzzleSystem {
   }
 
   open(config, onSolve, onClose) {
+    if (this._solveTimer) {
+      clearTimeout(this._solveTimer);
+      this._solveTimer = null;
+    }
+    this._solving = false;
     this.activePuzzle = config;
     this.onSolve = onSolve;
     this.onClose = onClose;
@@ -58,8 +65,14 @@ export class PuzzleSystem {
     this.modal.classList.remove("hidden");
   }
 
-  close() {
+  close(force = false) {
     if (!this.isOpen()) return;
+    if (this._solving && !force) return;
+    if (this._solveTimer) {
+      clearTimeout(this._solveTimer);
+      this._solveTimer = null;
+    }
+    this._solving = false;
     this.modal.classList.add("hidden");
     this.activePuzzle = null;
     if (this.onClose) {
@@ -70,11 +83,15 @@ export class PuzzleSystem {
   }
 
   _completeSolve(message) {
+    if (this._solving) return;
+    this._solving = true;
     this.audio.playPuzzleSuccess();
     this.feedbackEl.textContent = message;
     const solveCb = this.onSolve;
     this.onSolve = null;
-    setTimeout(() => {
+    this._solveTimer = setTimeout(() => {
+      this._solveTimer = null;
+      this._solving = false;
       this.modal.classList.add("hidden");
       this.activePuzzle = null;
       if (solveCb) solveCb();
@@ -172,6 +189,7 @@ export class PuzzleSystem {
     submit.className = "menu-btn gothic-btn primary small";
     submit.textContent = config.submitLabel || "Turn Lock";
     submit.addEventListener("click", () => {
+      if (this._solving) return;
       const matches = code.every((digit, idx) => digit === config.solution[idx]);
       if (matches) {
         this._completeSolve(config.successText || "The brass tumblers click open!");
@@ -188,6 +206,7 @@ export class PuzzleSystem {
   _renderBookSequence(config) {
     const books = config.books || [];
     const pickedOrder = [];
+    let resetting = false;
     const list = document.createElement("div");
     list.className = "book-seq-grid";
 
@@ -214,7 +233,7 @@ export class PuzzleSystem {
       cards.set(b.id, card);
 
       card.addEventListener("click", () => {
-        if (pickedOrder.includes(b.id)) return;
+        if (this._solving || resetting || pickedOrder.includes(b.id)) return;
         this.audio.playPage();
         pickedOrder.push(b.id);
         card.classList.add("picked");
@@ -229,7 +248,11 @@ export class PuzzleSystem {
           } else {
             this.audio.playPuzzleFail();
             this.feedbackEl.textContent = "Wrong sequence — a catch slides the volumes loose.";
-            setTimeout(resetSelection, 550);
+            resetting = true;
+            setTimeout(() => {
+              resetting = false;
+              resetSelection();
+            }, 550);
           }
         }
       });
@@ -294,6 +317,7 @@ export class PuzzleSystem {
       btn.innerHTML = `<strong>Lever ${i + 1}</strong><small>Flips ${wiredLabels}</small>`;
 
       btn.addEventListener("click", () => {
+        if (this._solving) return;
         this.audio.playClick();
         for (const targetIdx of wiring[i]) {
           state[targetIdx] = !state[targetIdx];
@@ -385,6 +409,7 @@ export class PuzzleSystem {
     submit.className = "menu-btn gothic-btn primary small";
     submit.textContent = "Align Sigils";
     submit.addEventListener("click", () => {
+      if (this._solving) return;
       const ok =
         selected.size === targetIds.size &&
         Array.from(selected).every((id) => targetIds.has(id));
@@ -464,6 +489,7 @@ export class PuzzleSystem {
     submit.className = "menu-btn gothic-btn primary small";
     submit.textContent = "Decode Word";
     submit.addEventListener("click", () => {
+      if (this._solving) return;
       const decoded = indices.map((idx) => alphabet[idx]).join("");
       if (decoded === targetWord) {
         this._completeSolve(config.successText || `Decoded "${targetWord}" — hidden diary clasp springs open!`);
@@ -500,6 +526,7 @@ export class PuzzleSystem {
       buttons.set(rune, btn);
 
       btn.addEventListener("click", () => {
+        if (this._solving) return;
         if (picked.includes(rune)) return;
         this.audio.playClick();
         picked.push(rune);
@@ -566,6 +593,7 @@ export class PuzzleSystem {
       runeButtons.set(rune, btn);
 
       btn.addEventListener("click", () => {
+        if (this._solving) return;
         if (pickedRunes.includes(rune)) return;
         this.audio.playClick();
         pickedRunes.push(rune);
@@ -635,6 +663,7 @@ export class PuzzleSystem {
     submit.className = "menu-btn gothic-btn primary small";
     submit.textContent = "Break Exit Seal";
     submit.addEventListener("click", () => {
+      if (this._solving) return;
       const runesOk =
         pickedRunes.length === runeSol.length &&
         pickedRunes.every((r, idx) => r === runeSol[idx]);

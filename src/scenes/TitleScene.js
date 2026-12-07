@@ -53,6 +53,7 @@ export class TitleScene {
   }
 
   render(renderer, _alpha, elapsed) {
+    if (this.ui?.isCinematicVisible?.()) return;
     renderer.clear("#040305");
     const ctx = renderer.ctx;
     const w = renderer.viewWidth;

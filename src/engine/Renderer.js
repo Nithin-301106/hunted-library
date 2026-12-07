@@ -16,13 +16,20 @@ export class Renderer {
     this.staticWorldCtx = this.staticWorldCanvas.getContext("2d");
     this.staticCacheKey = "";
 
+    const isMobileEnv =
+      (typeof navigator !== "undefined" && /Android|Mobi/i.test(navigator.userAgent)) ||
+      (typeof window !== "undefined" && Boolean(window.matchMedia?.("(pointer: coarse)")?.matches));
+
     this.viewWidth = 960;
     this.viewHeight = 540;
     this.dpr = 1;
-    this.maxDpr = 2;
-    this.flashlightRays = 28;
-    this.auraRays = 28;
-    this.sconceRays = 16;
+    this.isMobileEnv = isMobileEnv;
+    this.maxDpr = isMobileEnv ? 1.5 : 2;
+    this.lowPowerMode = isMobileEnv;
+    this.lightScale = isMobileEnv ? 0.65 : 1;
+    this.flashlightRays = isMobileEnv ? 22 : 28;
+    this.auraRays = isMobileEnv ? 22 : 28;
+    this.sconceRays = isMobileEnv ? 12 : 16;
   }
 
   resize() {
@@ -38,18 +45,21 @@ export class Renderer {
     this.canvas.width = Math.round(this.viewWidth * this.dpr);
     this.canvas.height = Math.round(this.viewHeight * this.dpr);
 
-    // Keep offscreen lighting mask at logical resolution (1x) for smooth 60fps on Android GPUs
-    this.lightCanvas.width = this.viewWidth;
-    this.lightCanvas.height = this.viewHeight;
+    // Scale offscreen lighting mask (1x desktop, 0.55x-0.65x Android) for smooth 60fps fillrate
+    this.lightWidth = Math.max(240, Math.round(this.viewWidth * this.lightScale));
+    this.lightHeight = Math.max(135, Math.round(this.viewHeight * this.lightScale));
+    this.lightCanvas.width = this.lightWidth;
+    this.lightCanvas.height = this.lightHeight;
 
     return { viewWidth: this.viewWidth, viewHeight: this.viewHeight, dpr: this.dpr };
   }
 
   reduceQualityForMobile() {
     this.maxDpr = 1.25;
+    this.lightScale = 0.5;
     this.flashlightRays = 18;
     this.auraRays = 18;
-    this.sconceRays = 12;
+    this.sconceRays = 10;
     this.lowPowerMode = true;
     this.resize();
   }
@@ -108,7 +118,9 @@ export class Renderer {
     const lctx = this.lightCtx;
     const camX = Math.round(camera.getRenderX());
     const camY = Math.round(camera.getRenderY());
+    const ls = this.lightScale;
 
+    lctx.setTransform(ls, 0, 0, ls, 0, 0);
     lctx.globalCompositeOperation = "source-over";
     lctx.clearRect(0, 0, this.viewWidth, this.viewHeight);
 
@@ -202,7 +214,10 @@ export class Renderer {
       visibleSconces.push({ sx, sy, radius, flicker, poly });
     }
 
+    const prevSmooth = this.ctx.imageSmoothingEnabled;
+    this.ctx.imageSmoothingEnabled = true;
     this.ctx.drawImage(this.lightCanvas, 0, 0, this.viewWidth, this.viewHeight);
+    this.ctx.imageSmoothingEnabled = prevSmooth;
 
     // Blood-red atmospheric sconce halos clipped to their shadow polygons
     const ctx = this.ctx;

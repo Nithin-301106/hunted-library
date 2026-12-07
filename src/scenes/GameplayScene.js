@@ -120,6 +120,10 @@ export class GameplayScene {
         this.player.hidingSpot = null;
         this.openedSecretKeys = new Set(cp.openedSecretKeys || []);
         this._configureEnemies();
+        if (this.level.doorUnlocked && this.level.floorIndex === this.level.getFloorCount() - 1) {
+          const boss = this.enemies.find((e) => e.isBoss);
+          if (boss) boss.setBossEnraged();
+        }
         this.saveProgress();
         this.ui.toast(`Restored Checkpoint: ${cp.checkpointLabel || this.level.currentDef.name}`);
       } else {
@@ -135,6 +139,10 @@ export class GameplayScene {
         this.player.deserialize(data.player);
         this.openedSecretKeys = new Set(data.openedSecretKeys || []);
         this._configureEnemies();
+        if (this.level.doorUnlocked && this.level.floorIndex === this.level.getFloorCount() - 1) {
+          const boss = this.enemies.find((e) => e.isBoss);
+          if (boss) boss.setBossEnraged();
+        }
         this.ui.toast("Loaded saved expedition.");
       } else {
         this._startFresh(params.startFloorIndex || 0);
@@ -167,7 +175,7 @@ export class GameplayScene {
     this.ui.setObjectivesVisible(false);
     this.ui.hideNote();
     if (this.puzzles.isOpen()) {
-      this.puzzles.close();
+      this.puzzles.close(true);
     }
   }
 
