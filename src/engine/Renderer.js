@@ -137,6 +137,7 @@ export class Renderer {
     // Raycasted Flashlight Cone with shadow casting, low-battery & ghost-proximity flicker
     let conePoints = null;
     let beamIntensity = 1;
+    let effectiveBeam = 1;
     let maxBeam = 275;
 
     if (player.flashlightOn && player.battery > 0) {
@@ -166,7 +167,7 @@ export class Renderer {
       );
 
       const beamGrad = lctx.createRadialGradient(px, py, 10, px, py, maxBeam);
-      const effectiveBeam = Math.min(1, beamIntensity * lightMultiplier);
+      effectiveBeam = Math.min(1, beamIntensity * lightMultiplier);
       beamGrad.addColorStop(0, `rgba(0,0,0,${(0.99 * effectiveBeam).toFixed(2)})`);
       beamGrad.addColorStop(0.65, `rgba(0,0,0,${(0.75 * effectiveBeam).toFixed(2)})`);
       beamGrad.addColorStop(1, "rgba(0,0,0,0)");
@@ -250,8 +251,8 @@ export class Renderer {
       }
       ctx.closePath();
       const tint = ctx.createRadialGradient(px, py, 8, px, py, maxBeam);
-      tint.addColorStop(0, `rgba(255, 232, 168, ${(0.12 * beamIntensity).toFixed(3)})`);
-      tint.addColorStop(0.7, `rgba(240, 198, 120, ${(0.05 * beamIntensity).toFixed(3)})`);
+      tint.addColorStop(0, `rgba(255, 232, 168, ${(0.12 * effectiveBeam).toFixed(3)})`);
+      tint.addColorStop(0.7, `rgba(240, 198, 120, ${(0.05 * effectiveBeam).toFixed(3)})`);
       tint.addColorStop(1, "rgba(0, 0, 0, 0)");
       ctx.fillStyle = tint;
       ctx.fill();
