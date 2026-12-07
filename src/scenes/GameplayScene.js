@@ -309,13 +309,17 @@ export class GameplayScene {
       this._handleInteract(nearby);
     }
 
+    const lookAhead = 22;
+    const camTargetX = this.player.x + Math.cos(this.player.angle) * lookAhead;
+    const camTargetY = this.player.y + Math.sin(this.player.angle) * lookAhead;
+
     this.camera.follow(
-      this.player.x,
-      this.player.y,
+      camTargetX,
+      camTargetY,
       dt,
       this.level.getWorldWidth(),
       this.level.getWorldHeight(),
-      10
+      8.5
     );
 
     this.ui.updateHUD(

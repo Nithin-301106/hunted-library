@@ -9,15 +9,15 @@ const FLOOR_DEFS = [
       "########################",
       "#L..C...B......B...C..L#",
       "#.BBBBB.B.BBBB.B.BBBBB.#",
-      "#...H...C......C...H...#",
+      "#...H...C...T..C...H...#",
       "#.BB.BBBBB.CC.BBBBB.BB.#",
       "#...C......CC......C...#",
       "#..B.BB.BB.CC.BB.BB.B..#",
       "#L.C....H..CC..H....C.D#",
       "#..B.BB.BB.CC.BB.BB.B..#",
-      "#...C......CC......C...#",
+      "#...C.T....CC....T.C...#",
       "#.BB.BBBBB.CC.BBBBB.BB.#",
-      "#...H...C......C...H...#",
+      "#...H...C...K..C...H...#",
       "#.BBBBB.B.BBBB.B.BBBBB.#",
       "#L..C...C......C...C..L#",
       "########################"
@@ -70,11 +70,11 @@ const FLOOR_DEFS = [
       "#.BBBB.B.BBBBBB.B.BBBB.#",
       "#...H..C...H....C..H...#",
       "#.B.BB.BBBB.BB.BBBB.BB.#",
-      "#...C......C.......C...#",
+      "#...C..T...C.......C...#",
       "#.BBBB.BB.B..B.BB.BBBB.#",
-      "#L..H..C........C..H..D#",
+      "#L..H..C....K...C..H..D#",
       "#.BBBB.BB.B..B.BB.BBBB.#",
-      "#...C......C.......C...#",
+      "#...C......C....T..C...#",
       "#.B.BB.BBBB.BB.BBBB.BB.#",
       "#...H..C...H....C..H...#",
       "#.BBBB.B.BBBBBB.B.BBBB.#",
@@ -209,14 +209,16 @@ export class LevelManager {
 
   isSolid(col, row) {
     const t = this.getTile(col, row);
-    if (t === "#" || t === "B") return true;
+    // Walls (#), bookshelves (B), reading tables (T), study cabinets (K), and locked doors (D)
+    if (t === "#" || t === "B" || t === "T" || t === "K") return true;
     if (t === "D" && !this.doorUnlocked) return true;
     return false;
   }
 
   isOpaque(col, row) {
     const t = this.getTile(col, row);
-    return t === "#" || t === "B" || (t === "D" && !this.doorUnlocked);
+    // Tall obstacles block light/LOS; low reading tables (T) allow light over them
+    return t === "#" || t === "B" || t === "K" || (t === "D" && !this.doorUnlocked);
   }
 
   isInsideAlcove(x, y) {
@@ -225,33 +227,57 @@ export class LevelManager {
   }
 
   resolveCircleCollision(x, y, radius) {
-    let rx = x;
-    let ry = y;
-    const minCol = Math.floor((rx - radius) / TILE_SIZE) - 1;
-    const maxCol = Math.floor((rx + radius) / TILE_SIZE) + 1;
-    const minRow = Math.floor((ry - radius) / TILE_SIZE) - 1;
-    const maxRow = Math.floor((ry + radius) / TILE_SIZE) + 1;
+    let rx = Math.max(radius, Math.min(x, this.getWorldWidth() - radius));
+    let ry = Math.max(radius, Math.min(y, this.getWorldHeight() - radius));
 
-    for (let r = minRow; r <= maxRow; r++) {
-      for (let c = minCol; c <= maxCol; c++) {
-        if (!this.isSolid(c, r)) continue;
-        const tileLeft = c * TILE_SIZE;
-        const tileTop = r * TILE_SIZE;
-        const closestX = Math.max(tileLeft, Math.min(rx, tileLeft + TILE_SIZE));
-        const closestY = Math.max(tileTop, Math.min(ry, tileTop + TILE_SIZE));
-        const dx = rx - closestX;
-        const dy = ry - closestY;
-        const distSq = dx * dx + dy * dy;
+    // Two relaxation passes prevent corner snagging between adjacent solid tiles
+    for (let pass = 0; pass < 2; pass++) {
+      const minCol = Math.floor((rx - radius) / TILE_SIZE) - 1;
+      const maxCol = Math.floor((rx + radius) / TILE_SIZE) + 1;
+      const minRow = Math.floor((ry - radius) / TILE_SIZE) - 1;
+      const maxRow = Math.floor((ry + radius) / TILE_SIZE) + 1;
 
-        if (distSq < radius * radius) {
-          const dist = Math.sqrt(distSq) || 0.001;
-          const overlap = radius - dist;
-          rx += (dx / dist) * overlap;
-          ry += (dy / dist) * overlap;
+      for (let r = minRow; r <= maxRow; r++) {
+        for (let c = minCol; c <= maxCol; c++) {
+          if (!this.isSolid(c, r)) continue;
+          const tileLeft = c * TILE_SIZE;
+          const tileTop = r * TILE_SIZE;
+          const closestX = Math.max(tileLeft, Math.min(rx, tileLeft + TILE_SIZE));
+          const closestY = Math.max(tileTop, Math.min(ry, tileTop + TILE_SIZE));
+          const dx = rx - closestX;
+          const dy = ry - closestY;
+          const distSq = dx * dx + dy * dy;
+
+          if (distSq < radius * radius) {
+            const dist = Math.sqrt(distSq);
+            if (dist > 0.0001) {
+              const overlap = radius - dist;
+              rx += (dx / dist) * overlap;
+              ry += (dy / dist) * overlap;
+            } else {
+              // Fallback push out if center is inside tile
+              rx += radius;
+            }
+          }
         }
       }
     }
+
+    rx = Math.max(radius, Math.min(rx, this.getWorldWidth() - radius));
+    ry = Math.max(radius, Math.min(ry, this.getWorldHeight() - radius));
     return { x: rx, y: ry };
+  }
+
+  moveCircle(x, y, dx, dy, radius) {
+    // Axis-separated sweep for smooth sliding along walls, bookshelves, doors, and furniture
+    const stepX = this.resolveCircleCollision(x + dx, y, radius);
+    const stepY = this.resolveCircleCollision(stepX.x, stepX.y + dy, radius);
+    return {
+      x: stepY.x,
+      y: stepY.y,
+      blockedX: Math.abs(stepX.x - (x + dx)) > 0.01,
+      blockedY: Math.abs(stepY.y - (stepX.y + dy)) > 0.01
+    };
   }
 
   hasLineOfSight(x1, y1, x2, y2) {
@@ -350,6 +376,29 @@ export class LevelManager {
             ctx.fillStyle = colors[(c + r + i) % colors.length];
             ctx.fillRect(x + 7 + i * 9, y + 7, 7, TILE_SIZE - 16);
           }
+        } else if (ch === "T") {
+          // Oak Reading Table (furniture)
+          ctx.fillStyle = "#4d2f1d";
+          ctx.fillRect(x + 4, y + 6, TILE_SIZE - 8, TILE_SIZE - 12);
+          ctx.fillStyle = "#684129";
+          ctx.fillRect(x + 6, y + 8, TILE_SIZE - 12, TILE_SIZE - 18);
+          ctx.strokeStyle = "#2b190f";
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(x + 4, y + 6, TILE_SIZE - 8, TILE_SIZE - 12);
+          // Open ledger & inkwell on desk
+          ctx.fillStyle = "#dfd2b5";
+          ctx.fillRect(x + 13, y + 15, 14, 10);
+          ctx.fillStyle = "#8a1c28";
+          ctx.fillRect(x + 30, y + 17, 5, 5);
+        } else if (ch === "K") {
+          // Tall Glass-Front Display Cabinet (furniture)
+          ctx.fillStyle = "#2b1d18";
+          ctx.fillRect(x + 3, y + 2, TILE_SIZE - 6, TILE_SIZE - 4);
+          ctx.fillStyle = "#3c4b57";
+          ctx.fillRect(x + 7, y + 6, TILE_SIZE - 14, TILE_SIZE - 14);
+          ctx.strokeStyle = "#8a6d45";
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(x + 6, y + 5, TILE_SIZE - 12, TILE_SIZE - 12);
         } else if (ch === "D") {
           ctx.fillStyle = this.doorUnlocked ? "#224735" : "#4b261b";
           ctx.fillRect(x + 2, y + 2, TILE_SIZE - 4, TILE_SIZE - 4);

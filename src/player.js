@@ -15,6 +15,8 @@ export class Player {
   constructor(x = 0, y = 0) {
     this.x = x;
     this.y = y;
+    this.vx = 0;
+    this.vy = 0;
     this.radius = 14;
     this.angle = 0;
     this.facing = "right";
@@ -54,6 +56,8 @@ export class Player {
   setPosition(x, y) {
     this.x = x;
     this.y = y;
+    this.vx = 0;
+    this.vy = 0;
   }
 
   rechargeBattery(amount) {
@@ -95,17 +99,30 @@ export class Player {
       this.stamina = Math.min(100, this.stamina + 18 * dt);
     }
 
-    const walkSpeed = 128;
-    const sprintSpeed = 192;
+    const walkSpeed = 132;
+    const sprintSpeed = 196;
     const speed = this.isSprinting ? sprintSpeed : walkSpeed;
 
-    if (this.isMoving) {
-      const nextX = this.x + move.x * speed * dt;
-      const nextY = this.y + move.y * speed * dt;
-      const resolved = level.resolveCircleCollision(nextX, nextY, this.radius);
-      this.x = resolved.x;
-      this.y = resolved.y;
+    const targetVx = this.isMoving ? move.x * speed : 0;
+    const targetVy = this.isMoving ? move.y * speed : 0;
+    const accelRate = this.isMoving ? 18 : 22;
+    const blend = Math.min(1, accelRate * dt);
 
+    this.vx += (targetVx - this.vx) * blend;
+    this.vy += (targetVy - this.vy) * blend;
+
+    if (Math.hypot(this.vx, this.vy) > 1) {
+      const moved = level.moveCircle(this.x, this.y, this.vx * dt, this.vy * dt, this.radius);
+      this.x = moved.x;
+      this.y = moved.y;
+      if (moved.blockedX) this.vx = 0;
+      if (moved.blockedY) this.vy = 0;
+    } else {
+      this.vx = 0;
+      this.vy = 0;
+    }
+
+    if (this.isMoving) {
       // Update 4-direction cardinal sprite facing
       if (Math.abs(move.x) >= Math.abs(move.y)) {
         this.facing = move.x >= 0 ? "right" : "left";
