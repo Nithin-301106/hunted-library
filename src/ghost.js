@@ -35,7 +35,10 @@ export class Ghost {
     this.waypointIndex = 0;
     this.targetX = 0;
     this.targetY = 0;
+    this.lastKnownPos = { x: 0, y: 0, vx: 0, vy: 0, valid: false };
     this.stateTimer = 0;
+    this.chaseLoseTimer = 0;
+    this.searchOriginAngle = 0;
     this.patrolPauseTimer = 0;
     this.stuckTimer = 0;
     this.lastPos = { x: 0, y: 0 };
@@ -64,8 +67,10 @@ export class Ghost {
     this.waypointIndex = 0;
     this.targetX = this.waypoints[0]?.x ?? this.x;
     this.targetY = this.waypoints[0]?.y ?? this.y;
+    this.lastKnownPos = { x: this.x, y: this.y, vx: 0, vy: 0, valid: false };
     this.state = GHOST_STATE.PATROL;
     this.stateTimer = 0;
+    this.chaseLoseTimer = 0;
     this.patrolPauseTimer = 0;
     this.path = [];
     this.pathRecalcTimer = 0;
@@ -208,24 +213,62 @@ export class Ghost {
       this.state = GHOST_STATE.CHASE;
       this.targetX = player.x;
       this.targetY = player.y;
-      this.stateTimer = 3.5;
+      this.lastKnownPos = {
+        x: player.x,
+        y: player.y,
+        vx: player.vx || 0,
+        vy: player.vy || 0,
+        valid: true
+      };
+      this.chaseLoseTimer = 0.85;
+      this.stateTimer = 4.5;
       this.patrolPauseTimer = 0;
       if (prevState !== GHOST_STATE.CHASE) {
         audio.playGhostAlert();
         this.pathRecalcTimer = 0;
       }
     } else if (this.state === GHOST_STATE.CHASE) {
-      this.stateTimer -= dt;
-      if (this.stateTimer <= 0 || Math.hypot(this.targetX - this.x, this.targetY - this.y) < 18) {
+      // Brief chase persistence, then investigate the last-known location
+      this.chaseLoseTimer -= dt;
+      if (this.chaseLoseTimer <= 0) {
+        this.state = GHOST_STATE.INVESTIGATE;
+        this.stateTimer = 5.2;
+        if (this.lastKnownPos.valid) {
+          // Project slightly ahead along player's last travel vector if walkable
+          const vLen = Math.hypot(this.lastKnownPos.vx, this.lastKnownPos.vy);
+          let goalX = this.lastKnownPos.x;
+          let goalY = this.lastKnownPos.y;
+          if (vLen > 10) {
+            const predX = goalX + (this.lastKnownPos.vx / vLen) * 28;
+            const predY = goalY + (this.lastKnownPos.vy / vLen) * 28;
+            const pt = level.worldToTile(predX, predY);
+            if (!level.isSolid(pt.col, pt.row)) {
+              goalX = predX;
+              goalY = predY;
+            }
+          }
+          this.targetX = goalX;
+          this.targetY = goalY;
+        }
+        this.pathRecalcTimer = 0;
+      } else if (Math.hypot(this.targetX - this.x, this.targetY - this.y) < 18) {
         this.state = GHOST_STATE.SEARCH;
-        this.stateTimer = 2.4;
+        this.stateTimer = 3.0;
+        this.searchOriginAngle = this.angle;
         this.path = [];
       }
     } else if (canHearNoise) {
       this.state = GHOST_STATE.INVESTIGATE;
       this.targetX = player.x;
       this.targetY = player.y;
-      this.stateTimer = 4.5;
+      this.lastKnownPos = {
+        x: player.x,
+        y: player.y,
+        vx: player.vx || 0,
+        vy: player.vy || 0,
+        valid: true
+      };
+      this.stateTimer = 5.0;
       this.patrolPauseTimer = 0;
       if (prevState !== GHOST_STATE.INVESTIGATE) {
         this.pathRecalcTimer = 0;
@@ -234,13 +277,17 @@ export class Ghost {
       this.stateTimer -= dt;
       if (this.stateTimer <= 0 || Math.hypot(this.targetX - this.x, this.targetY - this.y) < 18) {
         this.state = GHOST_STATE.SEARCH;
-        this.stateTimer = 2.0;
+        this.stateTimer = 3.0;
+        this.searchOriginAngle = this.angle;
         this.path = [];
       }
     } else if (this.state === GHOST_STATE.SEARCH) {
-      this.angle += 2.4 * dt;
       this.stateTimer -= dt;
+      // Scan left and right around the last-seen direction before turning fully
+      const searchElapsed = 3.0 - this.stateTimer;
+      this.angle = this.searchOriginAngle + Math.sin(searchElapsed * 2.8) * 1.45;
       if (this.stateTimer <= 0) {
+        this.lastKnownPos.valid = false;
         this.state = GHOST_STATE.PATROL;
         this._advanceWaypoint(true);
         this.pathRecalcTimer = 0;
@@ -371,7 +418,8 @@ export class Ghost {
     return {
       caughtPlayer,
       distance: distToPlayer,
-      stateChanged: prevState !== this.state ? this.state : null
+      stateChanged: prevState !== this.state ? this.state : null,
+      fromState: prevState
     };
   }
 

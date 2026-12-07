@@ -405,7 +405,13 @@ export class GameplayScene {
       this.camera.shake(4.5, 0.25);
       this.ui.toast("She sees you! Break sight or hide in an alcove!");
     } else if (ghostResult.stateChanged === GHOST_STATE.INVESTIGATE) {
-      this.ui.toast("Loud footsteps echoed — something heard you!");
+      if (ghostResult.fromState === GHOST_STATE.CHASE) {
+        this.ui.toast("She lost sight — moving to your last known spot...");
+      } else {
+        this.ui.toast("Loud footsteps echoed — something heard you!");
+      }
+    } else if (ghostResult.stateChanged === GHOST_STATE.SEARCH && this.ghostDistance < 260) {
+      this.ui.toast("She searches the surrounding stacks...");
     }
 
     if (ghostResult.caughtPlayer) {
