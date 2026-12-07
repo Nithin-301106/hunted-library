@@ -194,6 +194,7 @@ body {
 .stat-fill.health { background: linear-gradient(90deg, #99242d, #d84b56); }
 .stat-fill.sanity { background: linear-gradient(90deg, #3c6096, #73a3eb); }
 .stat-fill.stamina { background: linear-gradient(90deg, #3a7c52, #64c487); }
+.stat-fill.stamina.exhausted { background: linear-gradient(90deg, #752c32, #b84a54); }
 .stat-fill.battery { background: linear-gradient(90deg, #a88225, #f0cf65); }
 
 .hud-top-center {
@@ -407,6 +408,12 @@ body {
   background: rgba(146, 22, 36, 0.68);
   border-color: #df4d5c;
   transform: scale(0.94);
+}
+
+.touch-btn.exhausted {
+  opacity: 0.55;
+  border-style: dashed;
+  border-color: #8f2d38;
 }
 
 /* Modal Screens */

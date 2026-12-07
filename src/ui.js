@@ -31,6 +31,7 @@ export class UIManager {
     this.screenEnd = document.getElementById("screen-end");
 
     this.touchControls = document.getElementById("touch-controls");
+    this.btnTouchSprint = document.getElementById("btn-touch-sprint");
     this.menuStatusMsg = document.getElementById("menu-status-msg");
 
     this.inventoryGrid = document.getElementById("inventory-grid");
@@ -125,6 +126,10 @@ export class UIManager {
     this.barHealth.style.width = `${Math.max(0, player.health)}%`;
     this.barSanity.style.width = `${Math.max(0, player.sanity)}%`;
     this.barStamina.style.width = `${Math.max(0, player.stamina)}%`;
+    this.barStamina.classList.toggle("exhausted", Boolean(player.exhausted));
+    if (this.btnTouchSprint) {
+      this.btnTouchSprint.classList.toggle("exhausted", Boolean(player.exhausted));
+    }
     this.barBattery.style.width = `${Math.max(0, player.battery)}%`;
 
     this.floorBadge.textContent = level.currentDef.name;

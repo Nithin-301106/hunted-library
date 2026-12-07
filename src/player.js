@@ -30,6 +30,9 @@ export class Player {
     this.isHiding = false;
     this.isMoving = false;
     this.isSprinting = false;
+    this.exhausted = false;
+    this.noiseRadius = 0;
+    this.noiseRipples = [];
     this.invulnTimer = 0;
     this.stepTimer = 0;
 
@@ -45,6 +48,9 @@ export class Player {
     this.battery = 100;
     this.flashlightOn = true;
     this.isHiding = false;
+    this.exhausted = false;
+    this.noiseRadius = 0;
+    this.noiseRipples = [];
     this.invulnTimer = 0;
     this.stepTimer = 0;
     this.facing = "right";
@@ -90,13 +96,31 @@ export class Player {
     const moveMag = Math.hypot(move.x, move.y);
     this.isMoving = moveMag > 0.05;
 
-    const wantsSprint = controls.isSprinting() && this.isMoving && this.stamina > 2;
-    this.isSprinting = wantsSprint;
+    const canSprint = !this.exhausted && this.stamina > 0.5;
+    this.isSprinting = controls.isSprinting() && this.isMoving && canSprint;
 
     if (this.isSprinting) {
       this.stamina = Math.max(0, this.stamina - 28 * dt);
+      if (this.stamina <= 0) {
+        this.exhausted = true;
+        this.isSprinting = false;
+      }
     } else {
-      this.stamina = Math.min(100, this.stamina + 18 * dt);
+      const regenRate = this.isMoving ? 13 : 22;
+      this.stamina = Math.min(100, this.stamina + regenRate * dt);
+      if (this.exhausted && this.stamina >= 25) {
+        this.exhausted = false;
+      }
+    }
+
+    // Update sound ripples
+    for (let i = this.noiseRipples.length - 1; i >= 0; i--) {
+      const rp = this.noiseRipples[i];
+      rp.radius += rp.speed * dt;
+      rp.alpha -= 1.6 * dt;
+      if (rp.alpha <= 0) {
+        this.noiseRipples.splice(i, 1);
+      }
     }
 
     const walkSpeed = 132;
@@ -123,6 +147,10 @@ export class Player {
     }
 
     if (this.isMoving) {
+      const tileUnder = level.worldToTile(this.x, this.y);
+      const onCarpet = level.getTile(tileUnder.col, tileUnder.row) === "C";
+      this.noiseRadius = this.isSprinting ? (onCarpet ? 260 : 320) : (onCarpet ? 55 : 85);
+
       // Update 4-direction cardinal sprite facing
       if (Math.abs(move.x) >= Math.abs(move.y)) {
         this.facing = move.x >= 0 ? "right" : "left";
@@ -140,7 +168,16 @@ export class Player {
       this.stepTimer -= dt;
       if (this.stepTimer <= 0) {
         audio.playFootstep(this.isSprinting);
-        this.stepTimer = this.isSprinting ? 0.26 : 0.42;
+        if (this.isSprinting) {
+          this.noiseRipples.push({
+            x: this.x,
+            y: this.y + 10,
+            radius: 10,
+            speed: 145,
+            alpha: 0.55
+          });
+        }
+        this.stepTimer = this.isSprinting ? 0.25 : 0.42;
       }
 
       // Walking animation cycle
@@ -151,6 +188,7 @@ export class Player {
       this.animTimer += dt * (this.isSprinting ? 12 : 8);
       this.animFrame = WALK_SEQUENCE[Math.floor(this.animTimer) % WALK_SEQUENCE.length];
     } else {
+      this.noiseRadius = 0;
       this.stepTimer = 0.08;
       if (this.animState !== "idle") {
         this.animState = "idle";
@@ -190,6 +228,17 @@ export class Player {
       ctx.globalAlpha = 0.45;
     } else if (this.isHiding) {
       ctx.globalAlpha = 0.52;
+    }
+
+    // Running footstep noise ripples
+    for (const rp of this.noiseRipples) {
+      ctx.save();
+      ctx.strokeStyle = `rgba(210, 82, 92, ${Math.max(0, rp.alpha)})`;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(rp.x, rp.y, rp.radius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
     }
 
     // Ground contact shadow

@@ -53,7 +53,8 @@ export class Ghost {
 
     const effectiveSight = player.flashlightOn ? this.sightRange : this.sightRange * 0.65;
     const canSeePlayer = hasLOS && distToPlayer <= effectiveSight;
-    const canHearSprint = player.isSprinting && distToPlayer <= this.hearingRange;
+    const effectiveNoise = Math.max(player.noiseRadius || 0, player.isSprinting ? this.hearingRange : 0);
+    const canHearNoise = effectiveNoise > 0 && distToPlayer <= effectiveNoise;
 
     if (canSeePlayer) {
       this.state = GHOST_STATE.CHASE;
@@ -69,11 +70,11 @@ export class Ghost {
         this.state = GHOST_STATE.SEARCH;
         this.stateTimer = 2.4;
       }
-    } else if (canHearSprint) {
+    } else if (canHearNoise) {
       this.state = GHOST_STATE.INVESTIGATE;
       this.targetX = player.x;
       this.targetY = player.y;
-      this.stateTimer = 4.0;
+      this.stateTimer = 4.2;
     } else if (this.state === GHOST_STATE.INVESTIGATE) {
       this.stateTimer -= dt;
       if (this.stateTimer <= 0 || Math.hypot(this.targetX - this.x, this.targetY - this.y) < 18) {
@@ -100,7 +101,12 @@ export class Ghost {
         }
       }
 
-      const speed = this.state === GHOST_STATE.CHASE ? this.chaseSpeed : this.patrolSpeed;
+      const speed =
+        this.state === GHOST_STATE.CHASE
+          ? this.chaseSpeed
+          : this.state === GHOST_STATE.INVESTIGATE
+            ? (this.patrolSpeed + this.chaseSpeed) * 0.5
+            : this.patrolSpeed;
       const dx = this.targetX - this.x;
       const dy = this.targetY - this.y;
       const dist = Math.hypot(dx, dy);
@@ -108,7 +114,7 @@ export class Ghost {
       if (dist > 2) {
         const vx = (dx / dist) * speed;
         const vy = (dy / dist) * speed;
-        const next = level.resolveCircleCollision(this.x + vx * dt, this.y + vy * dt, this.radius);
+        const next = level.moveCircle(this.x, this.y, vx * dt, vy * dt, this.radius);
         this.x = next.x;
         this.y = next.y;
         this.angle = Math.atan2(dy, dx);

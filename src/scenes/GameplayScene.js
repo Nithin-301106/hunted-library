@@ -257,6 +257,8 @@ export class GameplayScene {
     if (ghostResult.stateChanged === GHOST_STATE.CHASE) {
       this.camera.shake(4.5, 0.25);
       this.ui.toast("She sees you! Break sight or hide in an alcove!");
+    } else if (ghostResult.stateChanged === GHOST_STATE.INVESTIGATE) {
+      this.ui.toast("Loud footsteps echoed — something heard you!");
     }
 
     if (ghostResult.caughtPlayer) {
