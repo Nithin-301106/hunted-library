@@ -1,115 +1,105 @@
-(function (global) {
-  'use strict';
+export const ITEM_CATALOG = {
+  battery_cell: {
+    id: "battery_cell",
+    name: "Battery Cell",
+    description: "Restores 45% flashlight battery when used.",
+    usable: true
+  },
+  torn_page_1: {
+    id: "torn_page_1",
+    name: "Torn Page I",
+    description: "First digit of the Archive Lock: 'THREE candles burned before the altar.' (Digit 1 = 3)",
+    usable: false
+  },
+  torn_page_2: {
+    id: "torn_page_2",
+    name: "Torn Page II",
+    description: "Middle digits of the Archive Lock: 'SEVEN bells tolled, then ONE bell cracked.' (Digits 2-3 = 7, 1)",
+    usable: false
+  },
+  torn_page_3: {
+    id: "torn_page_3",
+    name: "Torn Page III",
+    description: "Final digit of the Archive Lock: 'NINE steps lead beneath the choir.' (Digit 4 = 9)",
+    usable: false
+  },
+  rune_tablet: {
+    id: "rune_tablet",
+    name: "Ashen Rune Tablet",
+    description: "Inscribed order for the Exit Seal: IGNIS -> UMBRA -> AQUA -> AETHER.",
+    usable: false
+  }
+};
 
-  const ITEM_DEFS = {
-    flashlight: { id: 'flashlight', name: 'Flashlight', icon: '🔦', desc: 'Cuts through the midnight dark. Press LIGHT to toggle.', stackable: false },
-    battery: { id: 'battery', name: 'Battery Cell', icon: '🔋', desc: 'Restores +45% flashlight battery when used.', stackable: true },
-    bell: { id: 'bell', name: 'Brass Bell', icon: '🔔', desc: 'Throw with LURE to distract the ghost away from you.', stackable: true },
-    medkit: { id: 'medkit', name: 'First-Aid Kit', icon: '🩹', desc: 'Restores 1 heart of health.', stackable: true },
-    storage_key: { id: 'storage_key', name: 'Storage Room Key', icon: '🗝️', desc: 'Unlocks the Old Book Storage Room.', stackable: false },
-    basement_key: { id: 'basement_key', name: 'Basement Iron Key', icon: '🗝️', desc: 'Unlocks the Restricted Wing Basement Hatch.', stackable: false },
-    office_key: { id: 'office_key', name: "Librarian's Key", icon: '🔑', desc: "Unlocks the Librarian's Office upstairs.", stackable: false },
-    exit_key: { id: 'exit_key', name: 'Emergency Exit Key', icon: '🗝️', desc: 'Master key for the Emergency Exit Mechanism.', stackable: false }
-  };
-
-  class InventoryManager {
-    constructor() {
-      this.reset();
-    }
-
-    reset() {
-      this.items = {}; // id -> count
-      this.books = []; // [{ id, title }]
-      this.notes = []; // [{ id, title, text }]
-      this.runes = []; // symbol ids discovered
-    }
-
-    addItem(id, count) {
-      const amt = count || 1;
-      const def = ITEM_DEFS[id];
-      if (!def) return;
-      if (def.stackable) {
-        this.items[id] = (this.items[id] || 0) + amt;
-      } else {
-        this.items[id] = 1;
-      }
-    }
-
-    hasItem(id) {
-      return (this.items[id] || 0) > 0;
-    }
-
-    getCount(id) {
-      return this.items[id] || 0;
-    }
-
-    consumeItem(id, count) {
-      const amt = count || 1;
-      if (!this.items[id] || this.items[id] < amt) return false;
-      this.items[id] -= amt;
-      if (this.items[id] <= 0) delete this.items[id];
-      return true;
-    }
-
-    addBook(bookObj) {
-      if (!this.books.some((b) => b.id === bookObj.id)) {
-        this.books.push({ id: bookObj.id, title: bookObj.title });
-      }
-    }
-
-    addNote(noteObj) {
-      if (!this.notes.some((n) => n.id === noteObj.id)) {
-        this.notes.push({ id: noteObj.id, title: noteObj.title, text: noteObj.text });
-      }
-    }
-
-    addRune(runeId) {
-      if (!this.runes.includes(runeId)) {
-        this.runes.push(runeId);
-      }
-    }
-
-    getAllDisplayItems() {
-      const list = [];
-      Object.keys(this.items).forEach((id) => {
-        const def = ITEM_DEFS[id];
-        if (def) {
-          list.push(Object.assign({}, def, { count: this.items[id] }));
-        }
-      });
-      this.books.forEach((b) => {
-        list.push({
-          id: b.id,
-          name: b.title,
-          icon: '📕',
-          desc: 'One of the 5 Ancient Books bound to the library curse.',
-          count: 1,
-          isBook: true
-        });
-      });
-      return list;
-    }
-
-    serialize() {
-      return {
-        items: Object.assign({}, this.items),
-        books: this.books.slice(),
-        notes: this.notes.slice(),
-        runes: this.runes.slice()
-      };
-    }
-
-    restore(data) {
-      this.reset();
-      if (!data) return;
-      this.items = Object.assign({}, data.items || {});
-      this.books = Array.isArray(data.books) ? data.books.slice() : [];
-      this.notes = Array.isArray(data.notes) ? data.notes.slice() : [];
-      this.runes = Array.isArray(data.runes) ? data.runes.slice() : [];
-    }
+/**
+ * Manages player items, clues, and consumables.
+ */
+export class InventorySystem {
+  constructor() {
+    this.items = new Map();
   }
 
-  global.HL = global.HL || {};
-  global.HL.ITEM_DEFS = ITEM_DEFS;
-  global.HL.InventoryManager = InventoryManager;
-})(window);
+  addItem(id, qty = 1) {
+    if (!ITEM_CATALOG[id] || qty <= 0) return false;
+    const current = this.items.get(id) || 0;
+    this.items.set(id, current + qty);
+    return true;
+  }
+
+  removeItem(id, qty = 1) {
+    const current = this.items.get(id) || 0;
+    if (current < qty) return false;
+    const next = current - qty;
+    if (next <= 0) {
+      this.items.delete(id);
+    } else {
+      this.items.set(id, next);
+    }
+    return true;
+  }
+
+  hasItem(id, qty = 1) {
+    return (this.items.get(id) || 0) >= qty;
+  }
+
+  getCount(id) {
+    return this.items.get(id) || 0;
+  }
+
+  getAll() {
+    const list = [];
+    for (const [id, quantity] of this.items.entries()) {
+      const def = ITEM_CATALOG[id];
+      if (def) {
+        list.push({ ...def, quantity });
+      }
+    }
+    return list;
+  }
+
+  getTotalCount() {
+    let total = 0;
+    for (const qty of this.items.values()) {
+      total += qty;
+    }
+    return total;
+  }
+
+  clear() {
+    this.items.clear();
+  }
+
+  serialize() {
+    return Array.from(this.items.entries());
+  }
+
+  deserialize(entries) {
+    this.items.clear();
+    if (!Array.isArray(entries)) return;
+    for (const entry of entries) {
+      if (Array.isArray(entry) && entry.length === 2 && ITEM_CATALOG[entry[0]]) {
+        this.items.set(entry[0], Math.max(1, Number(entry[1]) || 1));
+      }
+    }
+  }
+}

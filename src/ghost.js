@@ -1,335 +1,198 @@
-(function (global) {
-  'use strict';
+export const GHOST_STATE = {
+  PATROL: "PATROL",
+  INVESTIGATE: "INVESTIGATE",
+  CHASE: "CHASE",
+  SEARCH: "SEARCH"
+};
 
-  const STATES = {
-    PATROL: 'PATROL',
-    INVESTIGATE: 'INVESTIGATE',
-    DETECTION: 'DETECTION',
-    CHASE: 'CHASE',
-    SEARCH: 'SEARCH',
-    LOST: 'LOST',
-    AMBUSH: 'AMBUSH'
-  };
+/**
+ * The Pale Librarian AI: patrols, investigates noise, chases on line-of-sight.
+ */
+export class Ghost {
+  constructor() {
+    this.x = 0;
+    this.y = 0;
+    this.radius = 15;
+    this.angle = 0;
+    this.state = GHOST_STATE.PATROL;
 
-  class GhostAI {
-    constructor(config) {
-      this.id = config.id || 'ghost_main';
-      this.x = config.x;
-      this.y = config.y;
-      this.spawnX = config.x;
-      this.spawnY = config.y;
-      this.radius = 10;
-      this.waypoints = config.waypoints || [{ x: config.x, y: config.y }];
-      this.ambushPoints = config.ambushPoints || [];
-      this.wpIndex = 0;
+    this.waypoints = [];
+    this.waypointIndex = 0;
+    this.targetX = 0;
+    this.targetY = 0;
+    this.stateTimer = 0;
+    this.stuckTimer = 0;
+    this.lastPos = { x: 0, y: 0 };
 
-      this.patrolSpeed = config.patrolSpeed || 52;
-      this.chaseSpeed = config.chaseSpeed || 96;
-      this.visionRange = config.visionRange || 160;
-      this.hearingRange = config.hearingRange || 175;
-      this.canAmbush = Boolean(config.canAmbush);
+    this.patrolSpeed = 76;
+    this.chaseSpeed = 132;
+    this.sightRange = 290;
+    this.hearingRange = 230;
+  }
 
-      this.state = STATES.PATROL;
-      this.stateTimer = 0;
-      this.detectProgress = 0;
-      this.lastKnownPos = null;
-      this.investigatePos = null;
-      this.searchSpots = [];
-      this.searchTimer = 0;
-      this.ambushCooldown = config.ambushCooldown || 18;
-      this.pathRecalcTimer = 0;
-      this.nextStep = null;
-      this.animTimer = 0;
-      this.animFrame = 0;
-      this.facingAngle = 0;
-      this.warnedThisSight = false;
-      this.alpha = 0.92;
-    }
+  configure(level) {
+    const def = level.currentDef;
+    const spawn = level.tileToWorld(def.ghostSpawn.col, def.ghostSpawn.row);
+    this.x = spawn.x;
+    this.y = spawn.y;
+    this.lastPos = { x: this.x, y: this.y };
+    this.waypoints = def.ghostWaypoints.map((w) => level.tileToWorld(w.col, w.row));
+    this.waypointIndex = 0;
+    this.targetX = this.waypoints[0]?.x ?? this.x;
+    this.targetY = this.waypoints[0]?.y ?? this.y;
+    this.state = GHOST_STATE.PATROL;
+    this.stateTimer = 0;
+    this.patrolSpeed = def.ghostSpeed.patrol;
+    this.chaseSpeed = def.ghostSpeed.chase;
+  }
 
-    reset() {
-      this.x = this.spawnX;
-      this.y = this.spawnY;
-      this.state = STATES.PATROL;
-      this.stateTimer = 0;
-      this.detectProgress = 0;
-      this.lastKnownPos = null;
-      this.investigatePos = null;
-      this.searchSpots = [];
-      this.warnedThisSight = false;
-      this.alpha = 0.92;
-    }
+  update(dt, player, level, audio) {
+    const prevState = this.state;
+    const distToPlayer = Math.hypot(player.x - this.x, player.y - this.y);
+    const hasLOS = !player.isHiding && level.hasLineOfSight(this.x, this.y, player.x, player.y);
 
-    hearNoise(nx, ny, strength) {
-      const dist = Math.hypot(nx - this.x, ny - this.y);
-      const effectiveRange = this.hearingRange * (0.6 + strength * 0.9);
-      if (dist <= effectiveRange && this.state !== STATES.CHASE) {
-        this.investigatePos = { x: nx, y: ny };
-        if (this.state === STATES.PATROL || this.state === STATES.LOST) {
-          this.state = STATES.INVESTIGATE;
-          this.stateTimer = 5.5;
-        }
+    const effectiveSight = player.flashlightOn ? this.sightRange : this.sightRange * 0.65;
+    const canSeePlayer = hasLOS && distToPlayer <= effectiveSight;
+    const canHearSprint = player.isSprinting && distToPlayer <= this.hearingRange;
+
+    if (canSeePlayer) {
+      this.state = GHOST_STATE.CHASE;
+      this.targetX = player.x;
+      this.targetY = player.y;
+      this.stateTimer = 3.2;
+      if (prevState !== GHOST_STATE.CHASE) {
+        audio.playGhostAlert();
+      }
+    } else if (this.state === GHOST_STATE.CHASE) {
+      this.stateTimer -= dt;
+      if (this.stateTimer <= 0 || Math.hypot(this.targetX - this.x, this.targetY - this.y) < 18) {
+        this.state = GHOST_STATE.SEARCH;
+        this.stateTimer = 2.4;
+      }
+    } else if (canHearSprint) {
+      this.state = GHOST_STATE.INVESTIGATE;
+      this.targetX = player.x;
+      this.targetY = player.y;
+      this.stateTimer = 4.0;
+    } else if (this.state === GHOST_STATE.INVESTIGATE) {
+      this.stateTimer -= dt;
+      if (this.stateTimer <= 0 || Math.hypot(this.targetX - this.x, this.targetY - this.y) < 18) {
+        this.state = GHOST_STATE.SEARCH;
+        this.stateTimer = 2.0;
+      }
+    } else if (this.state === GHOST_STATE.SEARCH) {
+      this.angle += 2.4 * dt;
+      this.stateTimer -= dt;
+      if (this.stateTimer <= 0) {
+        this.state = GHOST_STATE.PATROL;
+        this._advanceWaypoint(true);
       }
     }
 
-    _canSeePlayer(player, level, worldState) {
-      if (player.isHiding) {
-        // Ghost only spots hiding player if already chasing right next to them (< 34px)
-        const dHide = Math.hypot(player.x - this.x, player.y - this.y);
-        if (this.state === STATES.CHASE && dHide < 36) return true;
-        return false;
-      }
-
-      const dist = Math.hypot(player.x - this.x, player.y - this.y);
-      const lightBonus = player.flashlightOn ? 58 : 0;
-      const effectiveVision = this.visionRange + lightBonus;
-      if (dist > effectiveVision) return false;
-
-      return global.HL.Collision.hasLineOfSight(this.x, this.y, player.x, player.y, level, worldState);
-    }
-
-    _moveToward(tx, ty, speed, dt, level, worldState) {
-      const Collision = global.HL.Collision;
-      const dist = Math.hypot(tx - this.x, ty - this.y);
-      if (dist < 4) return true;
-
-      this.pathRecalcTimer -= dt;
-      if (!this.nextStep || this.pathRecalcTimer <= 0) {
-        this.pathRecalcTimer = 0.25;
-        if (Collision.hasLineOfSight(this.x, this.y, tx, ty, level, worldState)) {
-          this.nextStep = { x: tx, y: ty };
-        } else {
-          this.nextStep = Collision.findNextStepBFS(this.x, this.y, tx, ty, level, worldState, 480) || { x: tx, y: ty };
+    // Movement steering
+    if (this.state !== GHOST_STATE.SEARCH) {
+      if (this.state === GHOST_STATE.PATROL && this.waypoints.length > 0) {
+        const wp = this.waypoints[this.waypointIndex];
+        this.targetX = wp.x;
+        this.targetY = wp.y;
+        if (Math.hypot(wp.x - this.x, wp.y - this.y) < 16) {
+          this.waypointIndex = (this.waypointIndex + 1) % this.waypoints.length;
         }
       }
 
-      const dx = this.nextStep.x - this.x;
-      const dy = this.nextStep.y - this.y;
-      const stepDist = Math.hypot(dx, dy);
-      if (stepDist > 1) {
-        const vx = (dx / stepDist) * speed * dt;
-        const vy = (dy / stepDist) * speed * dt;
-        Collision.moveEntity(this, vx, vy, level, worldState, true);
-        this.facingAngle = Math.atan2(dy, dx);
-      }
-      return Math.hypot(tx - this.x, ty - this.y) < 14;
-    }
+      const speed = this.state === GHOST_STATE.CHASE ? this.chaseSpeed : this.patrolSpeed;
+      const dx = this.targetX - this.x;
+      const dy = this.targetY - this.y;
+      const dist = Math.hypot(dx, dy);
 
-    update(dt, player, level, worldState, distractions, audio, onCatchPlayer) {
-      this.animTimer += dt * 6;
-      this.animFrame = Math.floor(this.animTimer) % 4;
-      this.alpha = this.state === STATES.AMBUSH ? 0.65 : 0.92;
-
-      // 1. Check active distractions (brass bells)
-      if (distractions && distractions.length > 0) {
-        for (let i = 0; i < distractions.length; i++) {
-          const d = distractions[i];
-          const dist = Math.hypot(d.x - this.x, d.y - this.y);
-          if (dist < this.hearingRange * 1.65 && this.state !== STATES.CHASE) {
-            this.investigatePos = { x: d.x, y: d.y };
-            this.state = STATES.INVESTIGATE;
-            this.stateTimer = 5.0;
-          }
-        }
+      if (dist > 2) {
+        const vx = (dx / dist) * speed;
+        const vy = (dy / dist) * speed;
+        const next = level.resolveCircleCollision(this.x + vx * dt, this.y + vy * dt, this.radius);
+        this.x = next.x;
+        this.y = next.y;
+        this.angle = Math.atan2(dy, dx);
       }
 
-      // 2. Hear running player footsteps
-      if (player.noiseLevel > 0.5) {
-        this.hearNoise(player.x, player.y, player.noiseLevel);
-      }
-
-      const seesPlayer = this._canSeePlayer(player, level, worldState);
-      const distToPlayer = Math.hypot(player.x - this.x, player.y - this.y);
-
-      // Instant catch check if close and not safely hidden
-      if (!player.isHiding && distToPlayer < 21) {
-        if (onCatchPlayer) onCatchPlayer(this);
-        return;
-      }
-
-      // Ambush trigger in Levels 3 & 4 when patrolling far from player
-      if (this.canAmbush && this.state === STATES.PATROL && this.ambushPoints.length > 0) {
-        this.ambushCooldown -= dt;
-        if (this.ambushCooldown <= 0 && distToPlayer > 220) {
-          let bestPt = null;
-          let bestScore = Infinity;
-          for (let i = 0; i < this.ambushPoints.length; i++) {
-            const p = this.ambushPoints[i];
-            const pd = Math.hypot(p.x - player.x, p.y - player.y);
-            if (pd > 110 && pd < 230 && pd < bestScore) {
-              bestScore = pd;
-              bestPt = p;
-            }
-          }
-          if (bestPt) {
-            this.x = bestPt.x;
-            this.y = bestPt.y;
-            this.state = STATES.AMBUSH;
-            this.stateTimer = 3.2;
-            this.ambushCooldown = 20;
-            this.nextStep = null;
-            if (audio) audio.playGhostWarn();
-          } else {
-            this.ambushCooldown = 6;
-          }
+      // Corner recovery if stuck
+      const moved = Math.hypot(this.x - this.lastPos.x, this.y - this.lastPos.y);
+      this.lastPos = { x: this.x, y: this.y };
+      if (moved < 8 * dt) {
+        this.stuckTimer += dt;
+        if (this.stuckTimer > 0.8) {
+          this.stuckTimer = 0;
+          this.state = GHOST_STATE.PATROL;
+          this._advanceWaypoint(true);
         }
-      }
-
-      switch (this.state) {
-        case STATES.PATROL: {
-          this.warnedThisSight = false;
-          if (seesPlayer) {
-            this.state = STATES.DETECTION;
-            this.detectProgress = 0.25;
-            this.lastKnownPos = { x: player.x, y: player.y };
-            if (audio) audio.playGhostWarn();
-            break;
-          }
-          const wp = this.waypoints[this.wpIndex];
-          if (wp) {
-            const reached = this._moveToward(wp.x, wp.y, this.patrolSpeed, dt, level, worldState);
-            if (reached) {
-              this.wpIndex = (this.wpIndex + 1) % this.waypoints.length;
-              this.nextStep = null;
-            }
-          }
-          break;
-        }
-
-        case STATES.AMBUSH: {
-          this.stateTimer -= dt;
-          if (seesPlayer) {
-            this.state = STATES.CHASE;
-            this.lastKnownPos = { x: player.x, y: player.y };
-            if (audio) audio.playGhostWarn();
-            break;
-          }
-          // Stalk silently toward player's general direction
-          this._moveToward(player.x, player.y, this.patrolSpeed * 1.1, dt, level, worldState);
-          if (this.stateTimer <= 0) {
-            this.state = STATES.PATROL;
-          }
-          break;
-        }
-
-        case STATES.INVESTIGATE: {
-          if (seesPlayer) {
-            this.state = STATES.DETECTION;
-            this.detectProgress = 0.45;
-            this.lastKnownPos = { x: player.x, y: player.y };
-            if (audio) audio.playGhostWarn();
-            break;
-          }
-          this.stateTimer -= dt;
-          if (this.investigatePos) {
-            const reached = this._moveToward(this.investigatePos.x, this.investigatePos.y, this.patrolSpeed * 1.2, dt, level, worldState);
-            if (reached || this.stateTimer <= 0) {
-              this.lastKnownPos = this.investigatePos;
-              this._enterSearch(level);
-            }
-          } else {
-            this.state = STATES.PATROL;
-          }
-          break;
-        }
-
-        case STATES.DETECTION: {
-          if (seesPlayer) {
-            this.lastKnownPos = { x: player.x, y: player.y };
-            const fillRate = distToPlayer < 95 ? 2.8 : 1.5;
-            this.detectProgress += fillRate * dt;
-            this._moveToward(player.x, player.y, this.patrolSpeed * 0.9, dt, level, worldState);
-            if (this.detectProgress >= 1.0) {
-              this.state = STATES.CHASE;
-              this.warnedThisSight = true;
-            }
-          } else {
-            this.detectProgress -= 0.9 * dt;
-            if (this.detectProgress <= 0) {
-              this._enterSearch(level);
-            }
-          }
-          break;
-        }
-
-        case STATES.CHASE: {
-          if (seesPlayer) {
-            this.lastKnownPos = { x: player.x, y: player.y };
-            this.stateTimer = 2.6;
-            this._moveToward(player.x, player.y, this.chaseSpeed, dt, level, worldState);
-          } else {
-            this.stateTimer -= dt;
-            if (this.lastKnownPos) {
-              const reached = this._moveToward(this.lastKnownPos.x, this.lastKnownPos.y, this.chaseSpeed * 0.92, dt, level, worldState);
-              if (reached || this.stateTimer <= 0) {
-                this._enterSearch(level);
-              }
-            } else {
-              this._enterSearch(level);
-            }
-          }
-          break;
-        }
-
-        case STATES.SEARCH: {
-          if (seesPlayer) {
-            this.state = STATES.CHASE;
-            this.lastKnownPos = { x: player.x, y: player.y };
-            if (audio && !this.warnedThisSight) {
-              audio.playGhostWarn();
-              this.warnedThisSight = true;
-            }
-            break;
-          }
-          this.searchTimer -= dt;
-          if (this.searchSpots.length > 0) {
-            const target = this.searchSpots[0];
-            const arrived = this._moveToward(target.x, target.y, this.patrolSpeed * 1.15, dt, level, worldState);
-            if (arrived) {
-              this.searchSpots.shift();
-              this.nextStep = null;
-            }
-          }
-          if (this.searchTimer <= 0 || this.searchSpots.length === 0) {
-            this.state = STATES.LOST;
-            this.stateTimer = 1.6;
-          }
-          break;
-        }
-
-        case STATES.LOST: {
-          if (seesPlayer) {
-            this.state = STATES.DETECTION;
-            this.detectProgress = 0.4;
-            break;
-          }
-          this.stateTimer -= dt;
-          if (this.stateTimer <= 0) {
-            this.state = STATES.PATROL;
-            this.nextStep = null;
-          }
-          break;
-        }
+      } else {
+        this.stuckTimer = 0;
       }
     }
 
-    _enterSearch(level) {
-      this.state = STATES.SEARCH;
-      this.searchTimer = 4.5;
-      this.searchSpots = [];
-      const base = this.lastKnownPos || { x: this.x, y: this.y };
-      this.searchSpots.push({ x: base.x, y: base.y });
-      // Intelligently search nearby hiding spots (shelves / cupboards) near last known pos
-      if (level && level.hideSpots) {
-        level.hideSpots.forEach((h) => {
-          if (Math.hypot(h.x - base.x, h.y - base.y) < 120) {
-            this.searchSpots.push({ x: h.x, y: h.y });
-          }
-        });
+    const caughtPlayer = !player.isHiding && distToPlayer < this.radius + player.radius + 3;
+    return {
+      caughtPlayer,
+      distance: distToPlayer,
+      stateChanged: prevState !== this.state ? this.state : null
+    };
+  }
+
+  _advanceWaypoint(pickNearest = false) {
+    if (this.waypoints.length === 0) return;
+    if (pickNearest) {
+      let bestIdx = 0;
+      let bestDist = Infinity;
+      for (let i = 0; i < this.waypoints.length; i++) {
+        const d = Math.hypot(this.waypoints[i].x - this.x, this.waypoints[i].y - this.y);
+        if (d < bestDist) {
+          bestDist = d;
+          bestIdx = i;
+        }
       }
+      this.waypointIndex = (bestIdx + 1) % this.waypoints.length;
+    } else {
+      this.waypointIndex = (this.waypointIndex + 1) % this.waypoints.length;
     }
   }
 
-  global.HL = global.HL || {};
-  global.HL.GhostAI = GhostAI;
-  global.HL.GHOST_STATES = STATES;
-})(window);
+  render(ctx, time, visible) {
+    if (!visible) return;
+    const hover = Math.sin(time * 3.5) * 3;
+    const chasing = this.state === GHOST_STATE.CHASE;
+
+    ctx.save();
+    ctx.translate(this.x, this.y + hover);
+
+    // Eerie aura
+    const aura = ctx.createRadialGradient(0, 0, 4, 0, 0, 34);
+    aura.addColorStop(0, chasing ? "rgba(220, 45, 70, 0.45)" : "rgba(155, 190, 235, 0.3)");
+    aura.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(0, 0, 34, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Spectral cloak
+    ctx.fillStyle = chasing ? "rgba(210, 175, 185, 0.88)" : "rgba(198, 214, 232, 0.72)";
+    ctx.beginPath();
+    ctx.arc(0, -3, 13, Math.PI, 0);
+    ctx.lineTo(13, 14);
+    ctx.lineTo(5, 10);
+    ctx.lineTo(0, 15);
+    ctx.lineTo(-6, 10);
+    ctx.lineTo(-13, 14);
+    ctx.closePath();
+    ctx.fill();
+
+    // Glowing eyes facing movement direction
+    const eyeOffsetX = Math.cos(this.angle) * 4;
+    const eyeOffsetY = Math.sin(this.angle) * 2 - 3;
+    ctx.fillStyle = chasing ? "#ff3b52" : "#aee6ff";
+    ctx.beginPath();
+    ctx.arc(eyeOffsetX - 3, eyeOffsetY, 2.2, 0, Math.PI * 2);
+    ctx.arc(eyeOffsetX + 3, eyeOffsetY, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+}

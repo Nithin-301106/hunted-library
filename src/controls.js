@@ -1,211 +1,247 @@
-(function (global) {
-  'use strict';
+/**
+ * Unified Android multi-touch virtual joystick + action buttons and desktop keyboard input.
+ */
+export class ControlsManager {
+  constructor({ joystickZone, joystickKnob, btnFlashlight, btnSprint, btnInteract }) {
+    this.joystickZone = joystickZone;
+    this.joystickKnob = joystickKnob;
+    this.btnFlashlight = btnFlashlight;
+    this.btnSprint = btnSprint;
+    this.btnInteract = btnInteract;
 
-  const Controls = {
-    moveX: 0,
-    moveY: 0,
-    joyX: 0,
-    joyY: 0,
-    keys: {},
-    runHeld: false,
-    touchRun: false,
-    joyTouchId: null,
-    mouseDragging: false,
-    callbacks: {},
+    this.keys = new Set();
+    this.touchMove = { x: 0, y: 0 };
+    this.stickTouchId = null;
+    this.stickCenter = { x: 0, y: 0 };
+    this.maxRadius = 40;
 
-    init(callbacks) {
-      this.callbacks = callbacks || {};
-      this._bindJoystick();
-      this._bindButtons();
-      this._bindKeyboard();
-    },
+    this.touchSprint = false;
+    this.pendingFlashlight = false;
+    this.pendingInteract = false;
+    this.pendingInventory = false;
+    this.pendingPause = false;
+    this.pendingMute = false;
 
-    resetInputs() {
-      this.moveX = 0;
-      this.moveY = 0;
-      this.joyX = 0;
-      this.joyY = 0;
-      this.keys = {};
-      this.runHeld = false;
-      this.touchRun = false;
-      this.joyTouchId = null;
-      this.mouseDragging = false;
-      const knob = document.getElementById('joystick-knob');
-      if (knob) knob.style.transform = 'translate(0px, 0px)';
-    },
+    this._bindKeyboard();
+    this._bindTouchControls();
+  }
 
-    _bindJoystick() {
-      const zone = document.getElementById('joystick-zone');
-      const base = document.getElementById('joystick-base');
-      const knob = document.getElementById('joystick-knob');
-      if (!zone || !base || !knob) return;
-
-      const maxDist = 38;
-
-      const updateFromPoint = (clientX, clientY) => {
-        const rect = base.getBoundingClientRect();
-        const cx = rect.left + rect.width / 2;
-        const cy = rect.top + rect.height / 2;
-        let dx = clientX - cx;
-        let dy = clientY - cy;
-        const dist = Math.hypot(dx, dy);
-        if (dist > maxDist) {
-          dx = (dx / dist) * maxDist;
-          dy = (dy / dist) * maxDist;
-        }
-        knob.style.transform = `translate(${dx}px, ${dy}px)`;
-        if (dist < 6) {
-          this.joyX = 0;
-          this.joyY = 0;
-        } else {
-          this.joyX = dx / maxDist;
-          this.joyY = dy / maxDist;
-        }
-      };
-
-      const resetStick = () => {
-        this.joyTouchId = null;
-        this.mouseDragging = false;
-        this.joyX = 0;
-        this.joyY = 0;
-        knob.style.transform = 'translate(0px, 0px)';
-      };
-
-      zone.addEventListener('touchstart', (e) => {
+  _bindKeyboard() {
+    window.addEventListener("keydown", (e) => {
+      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space", "Tab"].includes(e.code)) {
         e.preventDefault();
-        if (global.HL.Audio) global.HL.Audio.unlock();
-        if (this.joyTouchId === null && e.changedTouches.length > 0) {
-          const t = e.changedTouches[0];
-          this.joyTouchId = t.identifier;
-          updateFromPoint(t.clientX, t.clientY);
-        }
-      }, { passive: false });
+      }
+      const wasDown = this.keys.has(e.code);
+      this.keys.add(e.code);
 
-      zone.addEventListener('touchmove', (e) => {
+      if (!wasDown) {
+        if (e.code === "KeyF") this.pendingFlashlight = true;
+        if (e.code === "KeyE" || e.code === "Space") this.pendingInteract = true;
+        if (e.code === "KeyI" || e.code === "Tab") this.pendingInventory = true;
+        if (e.code === "Escape" || e.code === "KeyP") this.pendingPause = true;
+        if (e.code === "KeyM") this.pendingMute = true;
+      }
+    });
+
+    window.addEventListener("keyup", (e) => {
+      this.keys.delete(e.code);
+    });
+
+    window.addEventListener("blur", () => {
+      this.keys.clear();
+      this._resetStick();
+      this.touchSprint = false;
+      this.btnSprint.classList.remove("active");
+    });
+  }
+
+  _bindTouchControls() {
+    this.joystickZone.addEventListener(
+      "touchstart",
+      (e) => {
         e.preventDefault();
-        for (let i = 0; i < e.changedTouches.length; i++) {
-          if (e.changedTouches[i].identifier === this.joyTouchId) {
-            updateFromPoint(e.changedTouches[i].clientX, e.changedTouches[i].clientY);
+        if (this.stickTouchId !== null) return;
+        const touch = e.changedTouches[0];
+        this.stickTouchId = touch.identifier;
+        const rect = this.joystickZone.getBoundingClientRect();
+        this.stickCenter = {
+          x: rect.left + rect.width / 2,
+          y: rect.top + rect.height / 2
+        };
+        this._updateStick(touch.clientX, touch.clientY);
+      },
+      { passive: false }
+    );
+
+    this.joystickZone.addEventListener(
+      "touchmove",
+      (e) => {
+        e.preventDefault();
+        if (this.stickTouchId === null) return;
+        for (const touch of e.changedTouches) {
+          if (touch.identifier === this.stickTouchId) {
+            this._updateStick(touch.clientX, touch.clientY);
             break;
           }
         }
-      }, { passive: false });
+      },
+      { passive: false }
+    );
 
-      const endTouch = (e) => {
-        for (let i = 0; i < e.changedTouches.length; i++) {
-          if (e.changedTouches[i].identifier === this.joyTouchId) {
-            resetStick();
-            break;
-          }
+    const endStick = (e) => {
+      if (this.stickTouchId === null) return;
+      for (const touch of e.changedTouches) {
+        if (touch.identifier === this.stickTouchId) {
+          this._resetStick();
+          break;
         }
-      };
-      zone.addEventListener('touchend', endTouch, { passive: false });
-      zone.addEventListener('touchcancel', endTouch, { passive: false });
-
-      // Mouse support for desktop testing
-      zone.addEventListener('mousedown', (e) => {
-        this.mouseDragging = true;
-        updateFromPoint(e.clientX, e.clientY);
-      });
-      window.addEventListener('mousemove', (e) => {
-        if (this.mouseDragging) updateFromPoint(e.clientX, e.clientY);
-      });
-      window.addEventListener('mouseup', () => {
-        if (this.mouseDragging) resetStick();
-      });
-    },
-
-    _bindButtons() {
-      const runBtn = document.getElementById('btn-run');
-      if (runBtn) {
-        const setRun = (active, e) => {
-          if (e) e.preventDefault();
-          if (global.HL.Audio) global.HL.Audio.unlock();
-          this.touchRun = active;
-          runBtn.classList.toggle('active', active);
-        };
-        runBtn.addEventListener('touchstart', (e) => setRun(true, e), { passive: false });
-        runBtn.addEventListener('touchend', (e) => setRun(false, e), { passive: false });
-        runBtn.addEventListener('touchcancel', (e) => setRun(false, e), { passive: false });
-        runBtn.addEventListener('mousedown', (e) => setRun(true, e));
-        runBtn.addEventListener('mouseup', (e) => setRun(false, e));
-        runBtn.addEventListener('mouseleave', () => setRun(false));
       }
+    };
+    this.joystickZone.addEventListener("touchend", endStick, { passive: false });
+    this.joystickZone.addEventListener("touchcancel", endStick, { passive: false });
 
-      const tapMap = {
-        'btn-flashlight': 'onFlashlight',
-        'btn-interact': 'onInteract',
-        'btn-hide': 'onHide',
-        'btn-inventory': 'onInventory',
-        'btn-distract': 'onDistract',
-        'btn-pause': 'onPause'
-      };
+    // Action Buttons
+    this._bindTapButton(this.btnFlashlight, () => {
+      this.pendingFlashlight = true;
+    });
 
-      Object.keys(tapMap).forEach((id) => {
-        const el = document.getElementById(id);
-        if (!el) return;
-        const trigger = (e) => {
-          if (e) e.preventDefault();
-          if (global.HL.Audio) global.HL.Audio.unlock();
-          el.classList.add('active');
-          setTimeout(() => el.classList.remove('active'), 110);
-          const fn = this.callbacks[tapMap[id]];
-          if (fn) fn();
-        };
-        el.addEventListener('touchstart', trigger, { passive: false });
-        el.addEventListener('click', (e) => {
-          if (e.detail === 0) return;
-          trigger(e);
-        });
-      });
-    },
+    this._bindTapButton(this.btnInteract, () => {
+      this.pendingInteract = true;
+    });
 
-    _bindKeyboard() {
-      window.addEventListener('keydown', (e) => {
-        const code = e.code;
-        this.keys[code] = true;
-        if (code === 'ShiftLeft' || code === 'ShiftRight') this.runHeld = true;
-
-        if (e.repeat) return;
-        if (code === 'KeyF' && this.callbacks.onFlashlight) this.callbacks.onFlashlight();
-        if ((code === 'KeyE' || code === 'Space') && this.callbacks.onInteract) this.callbacks.onInteract();
-        if (code === 'KeyH' && this.callbacks.onHide) this.callbacks.onHide();
-        if (code === 'KeyQ' && this.callbacks.onDistract) this.callbacks.onDistract();
-        if ((code === 'KeyI' || code === 'Tab') && this.callbacks.onInventory) {
-          e.preventDefault();
-          this.callbacks.onInventory();
-        }
-        if ((code === 'Escape' || code === 'KeyP') && this.callbacks.onPause) this.callbacks.onPause();
-      });
-
-      window.addEventListener('keyup', (e) => {
-        const code = e.code;
-        this.keys[code] = false;
-        if (code === 'ShiftLeft' || code === 'ShiftRight') this.runHeld = false;
-      });
-    },
-
-    getMovementVector() {
-      let kx = 0;
-      let ky = 0;
-      if (this.keys.KeyA || this.keys.ArrowLeft) kx -= 1;
-      if (this.keys.KeyD || this.keys.ArrowRight) kx += 1;
-      if (this.keys.KeyW || this.keys.ArrowUp) ky -= 1;
-      if (this.keys.KeyS || this.keys.ArrowDown) ky += 1;
-
-      if (kx !== 0 || ky !== 0) {
-        const len = Math.hypot(kx, ky);
-        return { x: kx / len, y: ky / len, running: this.runHeld || this.touchRun };
+    this.btnSprint.addEventListener(
+      "touchstart",
+      (e) => {
+        e.preventDefault();
+        this.touchSprint = true;
+        this.btnSprint.classList.add("active");
+      },
+      { passive: false }
+    );
+    const endSprint = (e) => {
+      e.preventDefault();
+      this.touchSprint = false;
+      this.btnSprint.classList.remove("active");
+    };
+    this.btnSprint.addEventListener("touchend", endSprint, { passive: false });
+    this.btnSprint.addEventListener("touchcancel", endSprint, { passive: false });
+    this.btnSprint.addEventListener("mousedown", () => {
+      this.touchSprint = true;
+      this.btnSprint.classList.add("active");
+    });
+    window.addEventListener("mouseup", () => {
+      if (this.touchSprint) {
+        this.touchSprint = false;
+        this.btnSprint.classList.remove("active");
       }
+    });
+  }
 
-      return {
-        x: this.joyX,
-        y: this.joyY,
-        running: this.touchRun || this.runHeld
-      };
+  _bindTapButton(btn, onTap) {
+    btn.addEventListener(
+      "touchstart",
+      (e) => {
+        e.preventDefault();
+        btn.classList.add("active");
+        onTap();
+      },
+      { passive: false }
+    );
+    const release = (e) => {
+      e.preventDefault();
+      btn.classList.remove("active");
+    };
+    btn.addEventListener("touchend", release, { passive: false });
+    btn.addEventListener("touchcancel", release, { passive: false });
+    btn.addEventListener("click", (e) => {
+      if (e.detail > 0) onTap();
+    });
+  }
+
+  _updateStick(clientX, clientY) {
+    const dx = clientX - this.stickCenter.x;
+    const dy = clientY - this.stickCenter.y;
+    const dist = Math.hypot(dx, dy);
+    const clamped = Math.min(dist, this.maxRadius);
+    const angle = Math.atan2(dy, dx);
+
+    const knobX = Math.cos(angle) * clamped;
+    const knobY = Math.sin(angle) * clamped;
+    this.joystickKnob.style.transform = `translate(${knobX.toFixed(1)}px, ${knobY.toFixed(1)}px)`;
+
+    const norm = clamped / this.maxRadius;
+    if (norm < 0.14) {
+      this.touchMove.x = 0;
+      this.touchMove.y = 0;
+    } else {
+      this.touchMove.x = Math.cos(angle) * norm;
+      this.touchMove.y = Math.sin(angle) * norm;
     }
-  };
+  }
 
-  global.HL = global.HL || {};
-  global.HL.Controls = Controls;
-})(window);
+  _resetStick() {
+    this.stickTouchId = null;
+    this.touchMove.x = 0;
+    this.touchMove.y = 0;
+    this.joystickKnob.style.transform = "translate(0px, 0px)";
+  }
+
+  getMovement() {
+    let x = this.touchMove.x;
+    let y = this.touchMove.y;
+
+    if (this.keys.has("KeyA") || this.keys.has("ArrowLeft")) x -= 1;
+    if (this.keys.has("KeyD") || this.keys.has("ArrowRight")) x += 1;
+    if (this.keys.has("KeyW") || this.keys.has("ArrowUp")) y -= 1;
+    if (this.keys.has("KeyS") || this.keys.has("ArrowDown")) y += 1;
+
+    const len = Math.hypot(x, y);
+    if (len > 1) {
+      x /= len;
+      y /= len;
+    }
+    return { x, y };
+  }
+
+  isSprinting() {
+    return this.touchSprint || this.keys.has("ShiftLeft") || this.keys.has("ShiftRight");
+  }
+
+  consumeFlashlight() {
+    const v = this.pendingFlashlight;
+    this.pendingFlashlight = false;
+    return v;
+  }
+
+  consumeInteract() {
+    const v = this.pendingInteract;
+    this.pendingInteract = false;
+    return v;
+  }
+
+  consumeInventory() {
+    const v = this.pendingInventory;
+    this.pendingInventory = false;
+    return v;
+  }
+
+  consumePause() {
+    const v = this.pendingPause;
+    this.pendingPause = false;
+    return v;
+  }
+
+  consumeMute() {
+    const v = this.pendingMute;
+    this.pendingMute = false;
+    return v;
+  }
+
+  resetTransient() {
+    this.pendingFlashlight = false;
+    this.pendingInteract = false;
+    this.pendingInventory = false;
+    this.pendingPause = false;
+    this.pendingMute = false;
+  }
+}

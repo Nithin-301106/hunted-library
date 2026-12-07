@@ -1,407 +1,425 @@
-(function (global) {
-  'use strict';
+export const TILE_SIZE = 48;
 
-  const T = 32; // Tile size
+const FLOOR_DEFS = [
+  {
+    id: 0,
+    name: "Floor 1 — Whispering Reading Room",
+    objective: "Find the 3 Torn Pages and unlock the Archive Door",
+    map: [
+      "########################",
+      "#L..C...B......B...C..L#",
+      "#.BBBBB.B.BBBB.B.BBBBB.#",
+      "#...H...C......C...H...#",
+      "#.BB.BBBBB.CC.BBBBB.BB.#",
+      "#...C......CC......C...#",
+      "#..B.BB.BB.CC.BB.BB.B..#",
+      "#L.C....H..CC..H....C.D#",
+      "#..B.BB.BB.CC.BB.BB.B..#",
+      "#...C......CC......C...#",
+      "#.BB.BBBBB.CC.BBBBB.BB.#",
+      "#...H...C......C...H...#",
+      "#.BBBBB.B.BBBB.B.BBBBB.#",
+      "#L..C...C......C...C..L#",
+      "########################"
+    ],
+    playerSpawn: { col: 2, row: 7 },
+    ghostSpawn: { col: 18, row: 3 },
+    ghostWaypoints: [
+      { col: 11, row: 3 },
+      { col: 18, row: 3 },
+      { col: 18, row: 11 },
+      { col: 11, row: 11 },
+      { col: 5, row: 11 },
+      { col: 5, row: 3 }
+    ],
+    ghostSpeed: { patrol: 76, chase: 132 },
+    door: { col: 23, row: 7, label: "Archive Door" },
+    puzzle: {
+      id: "floor1_cipher",
+      type: "cipher",
+      title: "Archive Brass Cipher",
+      description: "Enter the 4-digit code whispered across the Torn Pages.",
+      solution: [3, 7, 1, 9]
+    },
+    items: [
+      { id: "torn_page_1", col: 3, row: 1, name: "Torn Page I" },
+      { id: "torn_page_2", col: 12, row: 5, name: "Torn Page II" },
+      { id: "torn_page_3", col: 20, row: 13, name: "Torn Page III" },
+      { id: "battery_cell", col: 2, row: 13, name: "Battery Cell" },
+      { id: "battery_cell", col: 21, row: 1, name: "Battery Cell" }
+    ],
+    notes: [
+      {
+        id: "note_intro",
+        col: 5,
+        row: 7,
+        title: "Night Watchman's Memo",
+        body:
+          "If you are trapped after the curfew chime, do not sprint down the main aisle.\n\n" +
+          "The Pale Librarian hunts by light and footstep. Slip into the shadowed alcoves (marked with blue curtains) when you hear your own heartbeat rise."
+      }
+    ]
+  },
+  {
+    id: 1,
+    name: "Floor 2 — Forbidden Archives",
+    objective: "Find the Ashen Rune Tablet and unseal the Courtyard Exit",
+    map: [
+      "########################",
+      "#L..C..B........B..C..L#",
+      "#.BBBB.B.BBBBBB.B.BBBB.#",
+      "#...H..C...H....C..H...#",
+      "#.B.BB.BBBB.BB.BBBB.BB.#",
+      "#...C......C.......C...#",
+      "#.BBBB.BB.B..B.BB.BBBB.#",
+      "#L..H..C........C..H..D#",
+      "#.BBBB.BB.B..B.BB.BBBB.#",
+      "#...C......C.......C...#",
+      "#.B.BB.BBBB.BB.BBBB.BB.#",
+      "#...H..C...H....C..H...#",
+      "#.BBBB.B.BBBBBB.B.BBBB.#",
+      "#L..C..B........B..C..L#",
+      "########################"
+    ],
+    playerSpawn: { col: 2, row: 7 },
+    ghostSpawn: { col: 18, row: 11 },
+    ghostWaypoints: [
+      { col: 11, row: 5 },
+      { col: 19, row: 5 },
+      { col: 19, row: 9 },
+      { col: 11, row: 9 },
+      { col: 4, row: 9 },
+      { col: 4, row: 5 }
+    ],
+    ghostSpeed: { patrol: 88, chase: 146 },
+    door: { col: 23, row: 7, label: "Courtyard Exit Gate" },
+    puzzle: {
+      id: "floor2_runes",
+      type: "runes",
+      title: "Forbidden Exit Seal",
+      description: "Activate the four elemental runes in the exact order inscribed on the Ashen Tablet.",
+      solution: ["IGNIS", "UMBRA", "AQUA", "AETHER"]
+    },
+    items: [
+      { id: "rune_tablet", col: 12, row: 1, name: "Ashen Rune Tablet" },
+      { id: "battery_cell", col: 3, row: 13, name: "Battery Cell" },
+      { id: "battery_cell", col: 20, row: 1, name: "Battery Cell" }
+    ],
+    notes: [
+      {
+        id: "note_archive",
+        col: 9,
+        row: 7,
+        title: "Curator's Final Entry",
+        body:
+          "She paces faster down here among the chained folios. The Ashen Rune Tablet was hidden in the north reading gallery.\n\n" +
+          "Activate the Courtyard Gate once you have the sequence, and do not look back."
+      }
+    ]
+  }
+];
 
-  function tc(tx, ty) {
-    return { x: tx * T + T / 2, y: ty * T + T / 2 };
+/**
+ * Manages tilemaps, collision, raycasting, and level props across floors.
+ */
+export class LevelManager {
+  constructor() {
+    this.floorIndex = 0;
+    this.currentDef = FLOOR_DEFS[0];
+    this.grid = [];
+    this.rows = 0;
+    this.cols = 0;
+    this.sconces = [];
+    this.alcoves = [];
+    this.items = [];
+    this.notes = [];
+    this.doorUnlocked = false;
   }
 
-  const CHAR_TO_TILE = {
-    '.': 0, // Wood floor
-    ',': 1, // Carpet
-    's': 2, // Stone floor
-    'l': 3, // Lab tile
-    '#': 4, // Wall
-    'B': 5, // Bookshelf
-    'H': 6, // Hiding shelf
-    'C': 7, // Cupboard (hide beside/inside)
-    'D': 8, // Locked door
-    'O': 9, // Open door
-    'T': 10, // Desk / Table
-    '^': 11, // Floor trap
-    'X': 12, // Exit / Next Level door
-    'S': 13, // Secret bookshelf
-    'G': 14  // Timed gate
-  };
+  getFloorCount() {
+    return FLOOR_DEFS.length;
+  }
 
-  function parseGrid(rows) {
-    const grid = [];
-    const hideSpots = [];
-    const traps = [];
-    for (let y = 0; y < rows.length; y++) {
-      const line = rows[y];
-      const row = [];
-      for (let x = 0; x < line.length; x++) {
-        const ch = line[x];
-        const tile = CHAR_TO_TILE[ch] !== undefined ? CHAR_TO_TILE[ch] : 0;
-        row.push(tile);
-        if (ch === 'H') {
-          hideSpots.push({ tx: x, ty: y, x: x * T + T / 2, y: y * T + T / 2, kind: 'Bookshelf Alcove' });
-        } else if (ch === 'C') {
-          hideSpots.push({ tx: x, ty: y, x: x * T + T / 2, y: y * T + T / 2, kind: 'Supply Cupboard' });
-        } else if (ch === '^') {
-          traps.push({ tx: x, ty: y, x: x * T + T / 2, y: y * T + T / 2 });
-        }
+  loadFloor(index, savedState = null) {
+    this.floorIndex = Math.max(0, Math.min(index, FLOOR_DEFS.length - 1));
+    this.currentDef = FLOOR_DEFS[this.floorIndex];
+    this.grid = this.currentDef.map.map((row) => row.split(""));
+    this.rows = this.grid.length;
+    this.cols = this.grid[0].length;
+
+    this.sconces = [];
+    this.alcoves = [];
+    for (let r = 0; r < this.rows; r++) {
+      for (let c = 0; c < this.cols; c++) {
+        const ch = this.grid[r][c];
+        const center = this.tileToWorld(c, r);
+        if (ch === "L") this.sconces.push(center);
+        if (ch === "H") this.alcoves.push({ col: c, row: r, ...center });
       }
-      grid.push(row);
     }
-    return { grid, width: rows[0].length, height: rows.length, hideSpots, traps };
+
+    const collectedSet = new Set(savedState?.collectedItemKeys || []);
+    const readSet = new Set(savedState?.readNoteIds || []);
+
+    this.items = this.currentDef.items.map((item, idx) => {
+      const key = `${this.floorIndex}_${item.id}_${idx}`;
+      return {
+        ...item,
+        key,
+        ...this.tileToWorld(item.col, item.row),
+        collected: collectedSet.has(key)
+      };
+    });
+
+    this.notes = this.currentDef.notes.map((note) => ({
+      ...note,
+      ...this.tileToWorld(note.col, note.row),
+      read: readSet.has(note.id)
+    }));
+
+    this.doorUnlocked = Boolean(savedState?.doorUnlocked);
   }
 
-  // ==========================================================
-  // LEVEL 1: THE ENTRANCE (Main Library Hall & Reception)
-  // ==========================================================
-  const L1_MAP = [
-    '########################',
-    '#,,,,..B..H....B..#....#',
-    '#,,,,.............#....#',
-    '#,,,,..T..........#..T.#',
-    '#,,,,.....B.H.B...D....#',
-    '#....#............#....#',
-    '###..#..B......B..#..###',
-    '#.......B......B.......#',
-    '#..H..............H....X',
-    '#.......B......B.......#',
-    '#....B............B....#',
-    '#..T....,,,,,,,,....C..#',
-    '#.......,,,,,,,,.......#',
-    '#..C....,,,,,,,,..B.H..#',
-    '#.......,,,,,,,,.......#',
-    '########################'
-  ];
+  getWorldWidth() {
+    return this.cols * TILE_SIZE;
+  }
 
-  // ==========================================================
-  // LEVEL 2: THE FORBIDDEN SECTION (Storage & Restricted)
-  // ==========================================================
-  const L2_ROWS = [
-    '##########################',
-    '#..C..B....B..#..B...H...#',
-    '#.............#..........#',
-    '#..T..B.H..B..S..B...T...#',
-    '#.............#..........#',
-    '####D#####################',
-    '#.......B.........B......#',
-    '#..H....B...T.....B..C...#',
-    '#........................#',
-    '#..B..B......B..B.....#..#',
-    '#............H........#..#',
-    '#..T......s..s..s.....D..#',
-    '#.........s.....s.....#..#',
-    '#..C..B...s.....s..B..#..#',
-    '#.........s..H..s.....#..X',
-    '##########################'
-  ];
+  getWorldHeight() {
+    return this.rows * TILE_SIZE;
+  }
 
-  // ==========================================================
-  // LEVEL 3: THE UNDERGROUND NIGHTMARE (Basement, Archives & Lab)
-  // ==========================================================
-  const L3_ROWS = [
-    '############################',
-    '#sssss..#sssssssss#llllllll#',
-    '#sT..s..#s.B.H.B.s#l..T...l#',
-    '#s...s..Gs.......sDl......l#',
-    '#s.C.s..#s...^...s#l.B..C.l#',
-    '#sssss..#ss.....ss#lllDllll#',
-    '#....^.....s...s...........#',
-    '#..B.H.B...s.T.s....B..H.B.#',
-    '#..........s...s...........#',
-    '#..C.....^.......^......C..#',
-    '#sssss..B..s...s..B...sssss#',
-    '#s...s.....s...s......s...s#',
-    '#s.H.sssssss...ssssss.s.T.s#',
-    '#s.....^..........^...s...s#',
-    '#sssss....s..H..s.....ssssX#',
-    '############################'
-  ];
-
-  // ==========================================================
-  // LEVEL 4: THE FINAL ESCAPE (Librarian's Office & Escape Corridor)
-  // ==========================================================
-  const L4_ROWS = [
-    '############################',
-    '#,,,,...#llllllll#.........#',
-    '#,,T,...Sl......l#..B.H.B..#',
-    '#,,,,...#l..T...lD.........#',
-    '#,,C,...#l.H....l#.........#',
-    '#,,,,D############..C...T..#',
-    '#.................###..###.#',
-    '#..B..H..B....B............#',
-    '#.............B.....B..H.B.#',
-    '#..T......B.........B......#',
-    '#.........B...T............#',
-    '#..C..B..........B..C......#',
-    '#.....B...H......B.....#####',
-    '#......................D...X',
-    '#..H..............H....#####',
-    '############################'
-  ];
-
-  function buildLevels() {
-    const g1 = parseGrid(L1_MAP);
-    const g2 = parseGrid(L2_ROWS);
-    const g3 = parseGrid(L3_ROWS);
-    const g4 = parseGrid(L4_ROWS);
-
+  tileToWorld(col, row) {
     return {
-      1: {
-        id: 1,
-        name: 'LEVEL 1 — THE ENTRANCE',
-        subtitle: 'Main Library Hall & Reception',
-        difficulty: 'Easy - Medium',
-        ambientDarkness: 0.78,
-        batteryDrainMult: 0.85,
-        grid: g1.grid,
-        width: g1.width,
-        height: g1.height,
-        hideSpots: g1.hideSpots,
-        traps: g1.traps,
-        spawn: tc(11, 13),
-        exitTile: { tx: 23, ty: 8 },
-        exitRequires: { item: 'storage_key', booksMin: 1 },
-        objectiveDefault: 'Find the Flashlight, solve the Reception Safe, grab Book #1, and unlock the East Storage Door.',
-        introNote: {
-          title: 'Midnight at Blackwood Library',
-          text: "The heavy oak entrance slammed shut behind you.\nYour friend Maya came here hours ago and vanished.\n\nFind a flashlight near the Reception Desk, search for clues, collect the Ancient Book, and stay hidden when the ghost draws near."
-        },
-        interactables: [
-          { id: 'l1_flashlight', kind: 'item', itemId: 'flashlight', name: 'Flashlight', icon: '🔦', tx: 3, ty: 12, spriteIdx: 0 },
-          { id: 'l1_note_maya', kind: 'note', title: "Maya's Dropped Notebook", tx: 9, ty: 13, spriteIdx: 4,
-            text: "Maya's handwriting is frantic:\n'Someone locked the doors! The ghost stalks the main hall.\nI found the Reception Safe code clues in this room:\n- The stopped Reception Clock\n- The 7 Altar Candles\n- The 2 Stone Lions by the desk\nMeet me in the Old Book Storage Room!'" },
-          { id: 'l1_clue_clock', kind: 'note', title: 'Stopped Wall Clock', tx: 4, ty: 3, spriteIdx: 4,
-            text: 'A grand brass clock frozen in place.\nBoth hands point sharply to 4.\n(First digit: 4)' },
-          { id: 'l1_clue_altar', kind: 'note', title: 'Reading Table Candles', tx: 20, ty: 2, spriteIdx: 4,
-            text: 'Seven cold wax candles sit arranged in a circle.\nA carved note reads: "7 flames, 2 lions keep watch."' },
-          { id: 'l1_safe', kind: 'puzzle', puzzleId: 'p1_reception_safe', name: 'Reception Safe', tx: 19, ty: 13, spriteIdx: 6,
-            rewards: [
-              { kind: 'item', itemId: 'storage_key' },
-              { kind: 'item', itemId: 'battery' },
-              { kind: 'item', itemId: 'bell' }
-            ] },
-          { id: 'l1_book_1', kind: 'book', bookId: 'book_1', bookTitle: 'I: Tome of Shadows', tx: 21, ty: 2, spriteIdx: 2 },
-          { id: 'l1_battery_1', kind: 'item', itemId: 'battery', name: 'Battery Cell', icon: '🔋', tx: 2, ty: 3, spriteIdx: 1 },
-          { id: 'l1_door_office', kind: 'door', tx: 18, ty: 4, name: 'Reception Annex Door', freeOpen: true }
-        ],
-        ghosts: [
-          {
-            id: 'g1',
-            x: tc(12, 7).x,
-            y: tc(12, 7).y,
-            patrolSpeed: 46,
-            chaseSpeed: 84,
-            visionRange: 145,
-            hearingRange: 165,
-            canAmbush: false,
-            waypoints: [tc(5, 2), tc(15, 2), tc(15, 8), tc(6, 8), tc(6, 13), tc(17, 13)]
-          }
-        ]
-      },
-
-      2: {
-        id: 2,
-        name: 'LEVEL 2 — THE FORBIDDEN SECTION',
-        subtitle: 'Old Book Storage & Restricted Wing',
-        difficulty: 'Medium',
-        ambientDarkness: 0.85,
-        batteryDrainMult: 1.15,
-        grid: g2.grid,
-        width: g2.width,
-        height: g2.height,
-        hideSpots: g2.hideSpots,
-        traps: g2.traps,
-        spawn: tc(2, 2),
-        exitTile: { tx: 25, ty: 14 },
-        exitRequires: { item: 'basement_key', booksMin: 3 },
-        objectiveDefault: 'Find Books #2 & #3, solve the Locker (3108), open the Secret Bookshelf, and unlock the Basement.',
-        introNote: {
-          title: 'The Forbidden Wing',
-          text: 'The Old Book Storage smells of mildew and ozone.\nThe ghost here moves faster. Watch your flashlight battery and open the secret bookshelf to reach the Restricted Wing!'
-        },
-        interactables: [
-          { id: 'l2_note_1', kind: 'note', title: 'Storage Shelf Ledger', tx: 5, ty: 2, spriteIdx: 4,
-            text: 'Locker Password Clue (Part 1):\n"Locked away in Shelf 3, Row 1.\nFirst two digits of the locker: 31."' },
-          { id: 'l2_note_2', kind: 'note', title: 'Restricted Incident Memo', tx: 12, ty: 8, spriteIdx: 4,
-            text: 'Locker Password Clue (Part 2):\n"The August 8th incident sealed the restricted lockers.\nLast two digits: 08."' },
-          { id: 'l2_door_mid', kind: 'door', tx: 4, ty: 5, name: 'Storage Wing Door', freeOpen: true },
-          { id: 'l2_locker', kind: 'puzzle', puzzleId: 'p2_locker_code', name: '4-Digit Locker', tx: 3, ty: 12, spriteIdx: 6,
-            rewards: [
-              { kind: 'book', bookId: 'book_2', bookTitle: 'II: Codex of Whispers' },
-              { kind: 'item', itemId: 'battery' },
-              { kind: 'item', itemId: 'bell' }
-            ] },
-          { id: 'l2_note_seq', kind: 'note', title: 'Torn Bookmark', tx: 10, ty: 4, spriteIdx: 4,
-            text: 'Carved beside the Forbidden Bookshelf:\n"Only the passing of night opens the hidden path:\n1. Dawn\n2. Dusk\n3. Eclipse\n4. Void"' },
-          { id: 'l2_seq_puzzle', kind: 'puzzle', puzzleId: 'p3_book_sequence', name: 'Bookshelf Mechanism', tx: 13, ty: 3, spriteIdx: 6,
-            opensTiles: [{ tx: 14, ty: 3 }] },
-          { id: 'l2_rune_1', kind: 'rune', runeId: 'Eye', name: 'Etched Rune: 👁️ Eye', tx: 19, ty: 2, spriteIdx: 7 },
-          { id: 'l2_rune_2', kind: 'rune', runeId: 'Flame', name: 'Etched Rune: 🔥 Flame', tx: 24, ty: 7, spriteIdx: 7 },
-          { id: 'l2_rune_3', kind: 'rune', runeId: 'Crown', name: 'Etched Rune: 👑 Crown', tx: 11, ty: 13, spriteIdx: 7 },
-          { id: 'l2_book_3', kind: 'book', bookId: 'book_3', bookTitle: 'III: Grimoire of Ash', tx: 22, ty: 3, spriteIdx: 2 },
-          { id: 'l2_bat_1', kind: 'item', itemId: 'battery', name: 'Battery Cell', icon: '🔋', tx: 17, ty: 7, spriteIdx: 1 },
-          { id: 'l2_med_1', kind: 'item', itemId: 'medkit', name: 'First-Aid Kit', icon: '🩹', tx: 7, ty: 13, spriteIdx: 5 },
-          { id: 'l2_door_base', kind: 'door', tx: 22, ty: 11, name: 'Basement Vestibule Door', freeOpen: true },
-          { id: 'l2_basement_seal', kind: 'puzzle', puzzleId: 'p4_basement_symbols', name: 'Basement Symbol Seal', tx: 23, ty: 12, spriteIdx: 7,
-            rewards: [
-              { kind: 'item', itemId: 'basement_key' },
-              { kind: 'item', itemId: 'battery' }
-            ] }
-        ],
-        ghosts: [
-          {
-            id: 'g2',
-            x: tc(15, 8).x,
-            y: tc(15, 8).y,
-            patrolSpeed: 58,
-            chaseSpeed: 102,
-            visionRange: 170,
-            hearingRange: 195,
-            canAmbush: false,
-            waypoints: [tc(2, 7), tc(12, 7), tc(21, 7), tc(21, 9), tc(16, 13), tc(6, 13)]
-          }
-        ]
-      },
-
-      3: {
-        id: 3,
-        name: 'LEVEL 3 — THE UNDERGROUND NIGHTMARE',
-        subtitle: 'Basement, Archives & Secret Laboratory',
-        difficulty: 'Hard',
-        ambientDarkness: 0.91,
-        batteryDrainMult: 1.35,
-        grid: g3.grid,
-        width: g3.width,
-        height: g3.height,
-        hideSpots: g3.hideSpots,
-        traps: g3.traps,
-        spawn: tc(2, 13),
-        exitTile: { tx: 26, ty: 14 },
-        exitRequires: { item: 'office_key', booksMin: 4 },
-        objectiveDefault: 'Flip switches II->III->I, use the Timed Door to reach the Lab, recover Book #4 & Librarian Key.',
-        introNote: {
-          title: 'The Underground Archives',
-          text: 'Cold damp stone stretches into pitch darkness.\nBeware floor traps (red spikes) that hurt and make loud noise!\nMultiple spirits patrol down here—and they can ambush from the shadows.'
-        },
-        interactables: [
-          { id: 'l3_note_origin', kind: 'note', title: "Archivist's History", tx: 4, ty: 11, spriteIdx: 4,
-            text: "ARCHIVES RECORD 1894:\nHead Librarian Corvus bound five ancient books in this secret laboratory to achieve immortality.\nWhen the ritual backfired, his vengeful spirit fused with the library.\n\nConduit Switch Order: II -> III -> I" },
-          { id: 'l3_note_maya', kind: 'note', title: "Maya's Student ID & Clue", tx: 14, ty: 7, spriteIdx: 4,
-            text: "You found Maya's cracked ID card!\nA message scratched on the back:\n'I escaped up to the Librarian's Office! Watch the Timed Gate in the north—pull the lever and sprint East!'" },
-          { id: 'l3_timed_lever', kind: 'timed_lever', name: 'Timed Gate Lever (15s)', tx: 5, ty: 2, spriteIdx: 6,
-            targetTile: { tx: 8, ty: 3 }, duration: 15 },
-          { id: 'l3_sw_1', kind: 'switch', switchId: 'sw_1', label: 'Switch I', tx: 3, ty: 3, spriteIdx: 6 },
-          { id: 'l3_sw_2', kind: 'switch', switchId: 'sw_2', label: 'Switch II', tx: 12, ty: 12, spriteIdx: 6 },
-          { id: 'l3_sw_3', kind: 'switch', switchId: 'sw_3', label: 'Switch III', tx: 24, ty: 11, spriteIdx: 6 },
-          { id: 'l3_lab_door_w', kind: 'door', tx: 18, ty: 3, name: 'Archive-Lab Door', requiresSwitchPuzzle: true },
-          { id: 'l3_lab_door_s', kind: 'door', tx: 21, ty: 5, name: 'South Lab Hatch', requiresSwitchPuzzle: true },
-          { id: 'l3_rune_1', kind: 'rune', runeId: 'Serpent', name: 'Lab Rune: 🐍 Serpent', tx: 11, ty: 4, spriteIdx: 7 },
-          { id: 'l3_rune_2', kind: 'rune', runeId: 'Moon', name: 'Lab Rune: 🌙 Moon', tx: 23, ty: 7, spriteIdx: 7 },
-          { id: 'l3_rune_3', kind: 'rune', runeId: 'Key', name: 'Lab Rune: 🗝️ Key', tx: 20, ty: 2, spriteIdx: 7 },
-          { id: 'l3_lab_seal', kind: 'puzzle', puzzleId: 'p6_lab_seal', name: 'Laboratory Vault Seal', tx: 24, ty: 2, spriteIdx: 7,
-            rewards: [
-              { kind: 'book', bookId: 'book_4', bookTitle: 'IV: Chronicle of the Hollow' },
-              { kind: 'item', itemId: 'office_key' },
-              { kind: 'item', itemId: 'bell' }
-            ] },
-          { id: 'l3_bat_1', kind: 'item', itemId: 'battery', name: 'Battery Cell', icon: '🔋', tx: 10, ty: 13, spriteIdx: 1 },
-          { id: 'l3_bat_2', kind: 'item', itemId: 'battery', name: 'Battery Cell', icon: '🔋', tx: 25, ty: 4, spriteIdx: 1 },
-          { id: 'l3_med_1', kind: 'item', itemId: 'medkit', name: 'First-Aid Kit', icon: '🩹', tx: 16, ty: 2, spriteIdx: 5 }
-        ],
-        ghosts: [
-          {
-            id: 'g3_main',
-            x: tc(14, 9).x,
-            y: tc(14, 9).y,
-            patrolSpeed: 64,
-            chaseSpeed: 112,
-            visionRange: 185,
-            hearingRange: 215,
-            canAmbush: true,
-            ambushCooldown: 17,
-            ambushPoints: [tc(6, 7), tc(15, 5), tc(21, 8), tc(17, 13)],
-            waypoints: [tc(5, 7), tc(15, 7), tc(22, 7), tc(22, 13), tc(13, 13), tc(6, 12)]
-          },
-          {
-            id: 'g3_archive',
-            x: tc(13, 2).x,
-            y: tc(13, 2).y,
-            patrolSpeed: 54,
-            chaseSpeed: 98,
-            visionRange: 155,
-            hearingRange: 175,
-            canAmbush: false,
-            waypoints: [tc(10, 2), tc(16, 2), tc(16, 5), tc(10, 5)]
-          }
-        ]
-      },
-
-      4: {
-        id: 4,
-        name: "LEVEL 4 — THE FINAL ESCAPE",
-        subtitle: "Librarian's Office & Emergency Exit",
-        difficulty: 'Very Hard',
-        ambientDarkness: 0.93,
-        batteryDrainMult: 1.4,
-        grid: g4.grid,
-        width: g4.width,
-        height: g4.height,
-        hideSpots: g4.hideSpots,
-        traps: g4.traps,
-        spawn: tc(2, 13),
-        exitTile: { tx: 27, ty: 13 },
-        exitRequires: { item: 'exit_key', booksMin: 5, puzzleSolved: 'p8_exit_mechanism' },
-        objectiveDefault: "Read the Librarian's Diary, unlock the Secret Escape Room, place all 5 Books, and escape!",
-        introNote: {
-          title: 'The Final Floor',
-          text: "You've reached the Librarian's Office.\nThe spirit is furious—its final hunt begins now.\nRead the Librarian's Secret Diary, recover the 5th Ancient Book, activate the Emergency Exit Mechanism, and run for your life!"
-        },
-        interactables: [
-          { id: 'l4_diary', kind: 'note', title: "Librarian's Secret Diary", tx: 3, ty: 3, spriteIdx: 4,
-            text: "CORVUS'S DIARY — FINAL ENTRY:\n'Maya discovered the truth and hid near the courtyard gate!\nOnly the 5th Book & Emergency Key inside the Secret Escape Room can break the lock.\n\nCombination to my Secret Escape Room:\n5 books bound,\n9 nights of silence,\n3 iron locks,\n1 soul remaining.\n(Code: 5931)'" },
-          { id: 'l4_door_office', kind: 'door', tx: 5, ty: 5, name: "Librarian's Office Door", freeOpen: true },
-          { id: 'l4_diary_lock', kind: 'puzzle', puzzleId: 'p7_diary_cipher', name: 'Secret Portrait Lock', tx: 7, ty: 2, spriteIdx: 6,
-            opensTiles: [{ tx: 8, ty: 2 }],
-            rewards: [
-              { kind: 'book', bookId: 'book_5', bookTitle: 'V: Liber Umbrae' },
-              { kind: 'item', itemId: 'exit_key' },
-              { kind: 'item', itemId: 'bell' }
-            ] },
-          { id: 'l4_exit_panel', kind: 'puzzle', puzzleId: 'p8_exit_mechanism', name: 'Emergency Exit Mechanism', tx: 13, ty: 2, spriteIdx: 7,
-            opensTiles: [{ tx: 17, ty: 3 }, { tx: 23, ty: 13 }] },
-          { id: 'l4_bat_1', kind: 'item', itemId: 'battery', name: 'Battery Cell', icon: '🔋', tx: 21, ty: 4, spriteIdx: 1 },
-          { id: 'l4_bat_2', kind: 'item', itemId: 'battery', name: 'Battery Cell', icon: '🔋', tx: 11, ty: 10, spriteIdx: 1 },
-          { id: 'l4_bell_1', kind: 'item', itemId: 'bell', name: 'Brass Bell', icon: '🔔', tx: 4, ty: 10, spriteIdx: 5 },
-          { id: 'l4_med_1', kind: 'item', itemId: 'medkit', name: 'First-Aid Kit', icon: '🩹', tx: 23, ty: 10, spriteIdx: 5 }
-        ],
-        ghosts: [
-          {
-            id: 'g4_apex',
-            x: tc(18, 9).x,
-            y: tc(18, 9).y,
-            patrolSpeed: 74,
-            chaseSpeed: 124,
-            visionRange: 210,
-            hearingRange: 245,
-            canAmbush: true,
-            ambushCooldown: 13,
-            ambushPoints: [tc(5, 7), tc(12, 8), tc(21, 7), tc(19, 13)],
-            waypoints: [tc(4, 7), tc(15, 7), tc(24, 7), tc(24, 11), tc(14, 13), tc(4, 13)]
-          },
-          {
-            id: 'g4_wraith',
-            x: tc(11, 13).x,
-            y: tc(11, 13).y,
-            patrolSpeed: 62,
-            chaseSpeed: 108,
-            visionRange: 170,
-            hearingRange: 195,
-            canAmbush: false,
-            waypoints: [tc(3, 8), tc(10, 12), tc(18, 12), tc(20, 6)]
-          }
-        ]
-      }
+      x: col * TILE_SIZE + TILE_SIZE / 2,
+      y: row * TILE_SIZE + TILE_SIZE / 2
     };
   }
 
-  global.HL = global.HL || {};
-  global.HL.buildLevels = buildLevels;
-})(window);
+  worldToTile(x, y) {
+    return {
+      col: Math.floor(x / TILE_SIZE),
+      row: Math.floor(y / TILE_SIZE)
+    };
+  }
+
+  getTile(col, row) {
+    if (row < 0 || row >= this.rows || col < 0 || col >= this.cols) return "#";
+    return this.grid[row][col];
+  }
+
+  isSolid(col, row) {
+    const t = this.getTile(col, row);
+    if (t === "#" || t === "B") return true;
+    if (t === "D" && !this.doorUnlocked) return true;
+    return false;
+  }
+
+  isOpaque(col, row) {
+    const t = this.getTile(col, row);
+    return t === "#" || t === "B" || (t === "D" && !this.doorUnlocked);
+  }
+
+  isInsideAlcove(x, y) {
+    const { col, row } = this.worldToTile(x, y);
+    return this.getTile(col, row) === "H";
+  }
+
+  resolveCircleCollision(x, y, radius) {
+    let rx = x;
+    let ry = y;
+    const minCol = Math.floor((rx - radius) / TILE_SIZE) - 1;
+    const maxCol = Math.floor((rx + radius) / TILE_SIZE) + 1;
+    const minRow = Math.floor((ry - radius) / TILE_SIZE) - 1;
+    const maxRow = Math.floor((ry + radius) / TILE_SIZE) + 1;
+
+    for (let r = minRow; r <= maxRow; r++) {
+      for (let c = minCol; c <= maxCol; c++) {
+        if (!this.isSolid(c, r)) continue;
+        const tileLeft = c * TILE_SIZE;
+        const tileTop = r * TILE_SIZE;
+        const closestX = Math.max(tileLeft, Math.min(rx, tileLeft + TILE_SIZE));
+        const closestY = Math.max(tileTop, Math.min(ry, tileTop + TILE_SIZE));
+        const dx = rx - closestX;
+        const dy = ry - closestY;
+        const distSq = dx * dx + dy * dy;
+
+        if (distSq < radius * radius) {
+          const dist = Math.sqrt(distSq) || 0.001;
+          const overlap = radius - dist;
+          rx += (dx / dist) * overlap;
+          ry += (dy / dist) * overlap;
+        }
+      }
+    }
+    return { x: rx, y: ry };
+  }
+
+  hasLineOfSight(x1, y1, x2, y2) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 1) return true;
+    const step = 10;
+    const steps = Math.ceil(dist / step);
+    for (let i = 1; i < steps; i++) {
+      const t = i / steps;
+      const sx = x1 + dx * t;
+      const sy = y1 + dy * t;
+      const { col, row } = this.worldToTile(sx, sy);
+      if (this.isOpaque(col, row)) return false;
+    }
+    return true;
+  }
+
+  raycast(x1, y1, angle, maxDist) {
+    const step = 8;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    for (let d = step; d <= maxDist; d += step) {
+      const px = x1 + cos * d;
+      const py = y1 + sin * d;
+      const { col, row } = this.worldToTile(px, py);
+      if (this.isOpaque(col, row)) {
+        return { x: px, y: py, dist: d };
+      }
+    }
+    return {
+      x: x1 + cos * maxDist,
+      y: y1 + sin * maxDist,
+      dist: maxDist
+    };
+  }
+
+  unlockDoor() {
+    this.doorUnlocked = true;
+  }
+
+  getDoorWorldPos() {
+    return this.tileToWorld(this.currentDef.door.col, this.currentDef.door.row);
+  }
+
+  serialize() {
+    return {
+      floorIndex: this.floorIndex,
+      doorUnlocked: this.doorUnlocked,
+      collectedItemKeys: this.items.filter((i) => i.collected).map((i) => i.key),
+      readNoteIds: this.notes.filter((n) => n.read).map((n) => n.id)
+    };
+  }
+
+  render(ctx, time) {
+    for (let r = 0; r < this.rows; r++) {
+      for (let c = 0; c < this.cols; c++) {
+        const ch = this.grid[r][c];
+        const x = c * TILE_SIZE;
+        const y = r * TILE_SIZE;
+
+        // Base wooden plank floor
+        ctx.fillStyle = (r + c) % 2 === 0 ? "#241c18" : "#211915";
+        ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+        ctx.strokeStyle = "rgba(0,0,0,0.22)";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x + 0.5, y + 0.5, TILE_SIZE - 1, TILE_SIZE - 1);
+
+        if (ch === "C") {
+          // Ornate crimson runner carpet
+          ctx.fillStyle = "#481c22";
+          ctx.fillRect(x + 4, y + 4, TILE_SIZE - 8, TILE_SIZE - 8);
+          ctx.strokeStyle = "rgba(214, 168, 90, 0.28)";
+          ctx.strokeRect(x + 6, y + 6, TILE_SIZE - 12, TILE_SIZE - 12);
+        } else if (ch === "H") {
+          // Shadowed Hiding Alcove
+          ctx.fillStyle = "#141a29";
+          ctx.fillRect(x + 2, y + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+          ctx.strokeStyle = "rgba(110, 155, 225, 0.55)";
+          ctx.lineWidth = 2;
+          ctx.strokeRect(x + 4, y + 4, TILE_SIZE - 8, TILE_SIZE - 8);
+          ctx.fillStyle = "rgba(155, 195, 255, 0.35)";
+          ctx.fillRect(x + 8, y + 8, 8, TILE_SIZE - 16);
+          ctx.fillRect(x + TILE_SIZE - 16, y + 8, 8, TILE_SIZE - 16);
+        } else if (ch === "L") {
+          // Warm flickering sconce tile
+          const pulse = 0.7 + Math.sin(time * 7 + c * 2) * 0.15;
+          ctx.fillStyle = `rgba(235, 165, 65, ${0.35 * pulse})`;
+          ctx.beginPath();
+          ctx.arc(x + TILE_SIZE / 2, y + TILE_SIZE / 2, 12, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#f4be5e";
+          ctx.beginPath();
+          ctx.arc(x + TILE_SIZE / 2, y + TILE_SIZE / 2, 4, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (ch === "#") {
+          // Stone library wall
+          ctx.fillStyle = "#16141d";
+          ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+          ctx.fillStyle = "#24202e";
+          ctx.fillRect(x + 2, y + 2, TILE_SIZE - 4, TILE_SIZE - 8);
+        } else if (ch === "B") {
+          // Mahogany bookshelf with colorful book spines
+          ctx.fillStyle = "#3b2316";
+          ctx.fillRect(x + 1, y + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+          ctx.fillStyle = "#523220";
+          ctx.fillRect(x + 4, y + 4, TILE_SIZE - 8, TILE_SIZE - 10);
+          const colors = ["#7d2a2a", "#2e4f4f", "#8a6d3b", "#453759"];
+          for (let i = 0; i < 4; i++) {
+            ctx.fillStyle = colors[(c + r + i) % colors.length];
+            ctx.fillRect(x + 7 + i * 9, y + 7, 7, TILE_SIZE - 16);
+          }
+        } else if (ch === "D") {
+          // Archive / Exit Door
+          ctx.fillStyle = this.doorUnlocked ? "#224735" : "#4b261b";
+          ctx.fillRect(x + 2, y + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+          ctx.strokeStyle = this.doorUnlocked ? "#7ee0a8" : "#d6a85a";
+          ctx.lineWidth = 2;
+          ctx.strokeRect(x + 4, y + 4, TILE_SIZE - 8, TILE_SIZE - 8);
+          ctx.fillStyle = this.doorUnlocked ? "#7ee0a8" : "#d6a85a";
+          ctx.beginPath();
+          ctx.arc(x + TILE_SIZE / 2, y + TILE_SIZE / 2, 5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    // Render Collectible Items
+    for (const item of this.items) {
+      if (item.collected) continue;
+      const bob = Math.sin(time * 4 + item.col) * 2.5;
+      ctx.save();
+      ctx.translate(item.x, item.y + bob);
+
+      if (item.id === "battery_cell") {
+        ctx.fillStyle = "#e0b94b";
+        ctx.fillRect(-6, -8, 12, 16);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(-3, -11, 6, 3);
+      } else if (item.id === "rune_tablet") {
+        ctx.fillStyle = "#7a8da6";
+        ctx.fillRect(-8, -10, 16, 20);
+        ctx.strokeStyle = "#8fe3ff";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(-5, -7, 10, 14);
+      } else {
+        // Torn Page
+        ctx.fillStyle = "#ead9b7";
+        ctx.fillRect(-7, -9, 14, 18);
+        ctx.fillStyle = "#7a5e42";
+        ctx.fillRect(-4, -5, 8, 2);
+        ctx.fillRect(-4, -1, 8, 2);
+        ctx.fillRect(-4, 3, 6, 2);
+      }
+      ctx.restore();
+    }
+
+    // Render Lore Notes
+    for (const note of this.notes) {
+      ctx.save();
+      ctx.translate(note.x, note.y);
+      ctx.fillStyle = note.read ? "rgba(218, 200, 165, 0.55)" : "#f2e1bc";
+      ctx.fillRect(-7, -6, 14, 12);
+      ctx.strokeStyle = "#a87938";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(-7, -6, 14, 12);
+      ctx.restore();
+    }
+  }
+}
